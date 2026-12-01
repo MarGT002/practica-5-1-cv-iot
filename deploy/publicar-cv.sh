@@ -26,7 +26,7 @@ ls "$DEST"
 
 paso "2/5 Revisando el Caddyfile"
 [ -f "$CADDYFILE" ] || falla "No existe $CADDYFILE"
-if sudo grep -q "$DEST" "$CADDYFILE"; then
+if sudo grep -q "Práctica 5.1: página de visión" "$CADDYFILE"; then
   echo "El bloque /cv/ ya estaba en el Caddyfile: solo se actualizaron los archivos."
   sudo systemctl reload caddy
 else
@@ -52,18 +52,23 @@ else
 	# ---- fin del bloque agregado ----
 BLOQUE
 
-  TMP_NEW="$(mktemp)"
-  sudo python3 - "$CADDYFILE" "$TMP_BLOCK" "$TMP_NEW" "$SITE" <<'PY' || falla "No encontré el bloque de $SITE en el Caddyfile (no se cambió nada)"
+  # Todo el trabajo se hace con el usuario actual sobre copias propias (sin sudo en /tmp)
+  TMP_OLD="$(mktemp)"; TMP_NEW="$(mktemp)"
+  sudo cat "$CADDYFILE" > "$TMP_OLD" || falla "No pude leer $CADDYFILE"
+  python3 - "$TMP_OLD" "$TMP_BLOCK" "$TMP_NEW" "$SITE" <<'PY'
 import re, sys
 src, block, out, site = sys.argv[1:5]
 s = open(src, encoding="utf-8").read()
 # primera línea de apertura del sitio, p. ej. "appt1.deguel.site {" o "https://appt1.deguel.site, otro {"
 m = re.search(r"^[^\n#]*" + re.escape(site) + r"[^\n]*\{[ \t]*$", s, re.M)
 if not m:
-    sys.exit(1)
+    sys.exit(2)
 nuevo = s[:m.end()] + open(block, encoding="utf-8").read() + s[m.end():]
 open(out, "w", encoding="utf-8").write(nuevo)
 PY
+  RC=$?
+  [ $RC -eq 2 ] && falla "No encontré el bloque de $SITE en el Caddyfile (no se cambió nada)"
+  [ $RC -ne 0 ] && falla "No pude preparar el Caddyfile nuevo (no se cambió nada)"
 
   paso "4/5 Validando la configuración nueva (todavía no se aplica)"
   if ! sudo caddy validate --config "$TMP_NEW" --adapter caddyfile; then
@@ -73,7 +78,7 @@ PY
     sudo cp "$CADDYFILE.antes-cv" "$CADDYFILE"; sudo systemctl reload caddy
     falla "No se pudo recargar Caddy; se restauró el respaldo."
   }
-  rm -f "$TMP_BLOCK" "$TMP_NEW"
+  rm -f "$TMP_BLOCK" "$TMP_NEW" "$TMP_OLD"
 fi
 
 paso "5/5 Comprobando"
