@@ -5,7 +5,8 @@ interpreta gestos y los traduce a **comandos reales** del vehículo IoT, validá
 **REST** y **WSS**. No modifica la aplicación CONTROL, no cambia el backend y **no conecta hardware**: la validación termina
 en el evento WSS.
 
-- Producción: `https://<tu-proyecto>.vercel.app` (ver [Despliegue](#despliegue-en-vercel))
+- Publicada: **https://appt1.deguel.site/cv/** (EC2 + Caddy, mismo dominio que la API; ver [Publicación](#publicación))
+- Repositorio: https://github.com/MarGT002/practica-5-1-cv-iot
 - API: `https://appt1.deguel.site` · Swagger: `https://appt1.deguel.site/docs` · WSS: `wss://appt1.deguel.site/ws/vehiculos/{id}?token=…`
 - Autor: **Mario García Terrazas** · Instituto Tecnológico de Pachuca
 
@@ -33,7 +34,7 @@ practica-5-1-cv-iot/
 │       └── command-controller.js  command-adapter.js  api-client.js  ws-client.js
 ├── tests/                     pruebas (Node, no se publican en la página)
 ├── docs/                      documentación: pruebas, despliegue, integración
-├── package.json  vercel.json  .gitignore  README.md
+├── package.json  .gitignore  README.md
 ```
 
 | Módulo | Responsabilidad | Depende de |
@@ -150,21 +151,22 @@ CV_API=https://appt1.deguel.site CV_USER=admin CV_PASS='…' npm run test:e2e
 **cliente WSS independiente** (otra sesión, como Postman); también pérdida de mano, conflicto, cierre de cámara, caída de WSS, HTTP 409 y
 pérdida de red. No lo ejecutes contra una unidad con el ESP conectado. Resultados y matriz manual en [docs/PRUEBAS.md](docs/PRUEBAS.md).
 
-## Despliegue en Vercel
+## Publicación
 
-1. Sube el repositorio a GitHub.
-2. Vercel → **Add New… → Project** → importa el repositorio → *Framework Preset*: **Other** → sin *Build Command* ni *Output Directory* → **Deploy**.
-3. En la EC2 agrega el origen de Vercel a `CORS_ORIGINS` del `.env` del backend y reinicia la API (detalles en [docs/DESPLIEGUE_VERCEL.md](docs/DESPLIEGUE_VERCEL.md)).
-4. Abre la URL HTTPS, permite la cámara y verifica en la consola que no haya *mixed content* ni bloqueos de CSP.
+Se publica como sitio estático en **`https://appt1.deguel.site/cv/`**, servido por el mismo Caddy de la EC2 que expone la API
+(HTTPS con el mismo certificado). Solo se copian `index.html` y `assets/`. Pasos completos y el bloque del Caddyfile en
+[docs/DESPLIEGUE.md](docs/DESPLIEGUE.md).
 
-`vercel.json` aplica CSP (solo `self`, jsDelivr, Google Storage del modelo y `appt1.deguel.site`), `Permissions-Policy: camera=(self)`,
-`Referrer-Policy: no-referrer` y `nosniff`.
+- Mismo origen que la API: no requiere agregar orígenes a CORS.
+- Caddy aplica CSP (solo `self`, jsDelivr, Google Storage del modelo y el WSS de la API), `Permissions-Policy: camera=(self)`,
+  `Referrer-Policy: no-referrer` y `nosniff`.
+- Todas las rutas del proyecto son relativas (`./assets/…`), por eso funciona igual en la raíz de un dominio o en una subcarpeta.
 
 ## Checklist de seguridad
 
 - [x] HTTPS/WSS en producción; sin *mixed content*; contexto seguro para la cámara.
 - [x] Sin claves AWS/RDS, contraseñas ni tokens en el repositorio; el token de sesión vive en `sessionStorage`.
-- [x] CORS es del backend y **no** es autenticación; cada petición lleva el token Bearer y el backend autoriza por unidad.
+- [x] Página y API en el mismo origen; CORS **no** es autenticación: cada petición lleva el token Bearer y el backend autoriza por unidad.
 - [x] Identificadores validados como enteros positivos; mensajes remotos con `textContent`; WSS filtrado por vehículo y tipo.
 - [x] El video no se graba ni se envía; solo se procesan landmarks en el navegador.
 - [x] Sin acceso directo a MySQL; sin backend adicional; sin hardware.

@@ -48,7 +48,7 @@ llegan antes que la respuesta. `ENCENDER`, `LUCES` y `BOCINA` son interruptores 
 | D2 · error HTTP (otra sesión opera → **409**) | ERROR, DETENER solicitado, sin reenvío ✔ |
 | D3 · pérdida de red | ERROR; DETENER **no confirmado** («Sin conexión con la API»): no se afirma la detención ✔ |
 
-### 1.3 Interfaz en navegador (Chrome sin interfaz, cabeceras de `vercel.json`)
+### 1.3 Interfaz en navegador (Chrome sin interfaz, mismas cabeceras de seguridad que Caddy)
 
 - Escritorio 1440×900 y móvil 390×844: sin desbordes; login con `admin` y `Usuario_001`; indicadores WSS/API/RDS/ESP reales.
 - MediaPipe 1.2.3: el paquete y el WASM cargan sin violaciones de CSP; si el modelo no se puede descargar, el error se muestra y no se arma.
@@ -57,7 +57,7 @@ llegan antes que la respuesta. `ENCENDER`, `LUCES` y `BOCINA` son interruptores 
 
 ## 2. Pruebas funcionales con cámara real (llenar)
 
-Configuración: URL Vercel `__________` · unidad `______` (sin ESP) · navegador `______` · iluminación `______` · distancia `____ cm`.
+Configuración: URL `https://appt1.deguel.site/cv/` · unidad `______` (sin ESP) · navegador `______` · iluminación `______` · distancia `____ cm`.
 
 | ID | Prueba | Esperado | Observado | Aprobado | Evidencia |
 |---|---|---|---|---|---|
@@ -87,6 +87,6 @@ Configuración: URL Vercel `__________` · unidad `______` (sin ESP) · navegado
 | D3 | Rearme manual | tras «Habilitar envío» exige gesto neutral antes de mover | | | |
 | E1 | Escritorio y celular | interfaz completa sin desbordes | | | |
 | E2 | Permiso de cámara denegado | mensaje claro, no se arma | | | |
-| E3 | URL HTTPS de Vercel | candado válido, sin *mixed content* ni errores de CSP en consola | | | |
+| E3 | URL HTTPS publicada (`/cv/`) | candado válido, sin *mixed content* ni errores de CSP en consola | | | |
 
 Notas para el reporte: el evento WSS demuestra que la API **aceptó y publicó** la orden; **no** demuestra movimiento físico (no hay hardware).
