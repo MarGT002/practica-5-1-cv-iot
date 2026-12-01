@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="description" content="Práctica 5.1 · Reconocimiento de gestos de ambas manos con MediaPipe que se traducen a comandos del vehículo IoT en AWS.">
+  <meta name="theme-color" content="#0d0b22">
+  <title>Visión IoT · Gestos → Comandos</title>
+  <link rel="icon" type="image/svg+xml" href="./img/favicon.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Barlow:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+        integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH" crossorigin="anonymous">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
+  <link rel="stylesheet" href="./css/styles.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Saltar al contenido</a>
+
+  <header class="topbar">
+    <div class="brand">
+      <img src="./img/favicon.svg" alt="" width="36" height="36">
+      <div>
+        <h1>Visión IoT</h1>
+        <p>Gestos de ambas manos → comandos del vehículo</p>
+      </div>
+    </div>
+    <ul class="chips" aria-label="Indicadores">
+      <li class="chip" id="chip-camera" data-s="off"><i class="bi bi-camera-video" aria-hidden="true"></i><span class="chip-k">Cámara</span><span class="chip-v">Apagada</span></li>
+      <li class="chip" id="chip-model" data-s="off"><i class="bi bi-cpu" aria-hidden="true"></i><span class="chip-k">Modelo</span><span class="chip-v">Sin cargar</span></li>
+      <li class="chip" id="chip-ws" data-s="off"><i class="bi bi-broadcast" aria-hidden="true"></i><span class="chip-k">WSS</span><span class="chip-v">Desconectado</span></li>
+      <li class="chip" id="chip-api" data-s="wait"><i class="bi bi-cloud" aria-hidden="true"></i><span class="chip-k">API AWS</span><span class="chip-v">Verificando</span></li>
+      <li class="chip" id="chip-rds" data-s="wait"><i class="bi bi-database" aria-hidden="true"></i><span class="chip-k">RDS</span><span class="chip-v">Sin verificar</span></li>
+      <li class="chip" id="chip-esp" data-s="off" title="Presencia real del microcontrolador de la unidad"><i class="bi bi-motherboard" aria-hidden="true"></i><span class="chip-k">ESP</span><span class="chip-v">—</span></li>
+    </ul>
+  </header>
+
+  <main id="main" class="layout">
+    <!-- ============ Cámara, controles y lecturas ============ -->
+    <section class="stage-col" aria-label="Cámara y control por gestos">
+      <div class="stage" id="stage" data-mirror="true">
+        <video id="video" playsinline muted aria-label="Vista de la cámara (solo local, no se transmite)"></video>
+        <canvas id="overlay" aria-hidden="true"></canvas>
+        <div class="stage-empty" id="stage-empty">
+          <i class="bi bi-camera-video-off" aria-hidden="true"></i>
+          <p><strong>Cámara apagada.</strong> El video se procesa solo en este navegador: no se graba ni se envía a la nube.</p>
+        </div>
+        <div class="calib" id="calib" hidden role="dialog" aria-modal="false" aria-labelledby="calib-title">
+          <p class="calib-step" id="calib-step">Paso 1 de 2</p>
+          <h2 id="calib-title">Calibración</h2>
+          <p id="calib-text">—</p>
+          <div class="calib-bar" aria-hidden="true"><span id="calib-progress"></span></div>
+          <button type="button" class="btn-ghost" id="calib-cancel">Cancelar</button>
+        </div>
+        <div class="mode-badge" id="mode-badge" data-state="DESARMADO" aria-live="polite">DESARMADO</div>
+        <div class="fps" id="fps" aria-hidden="true"></div>
+      </div>
+
+      <div class="toolbar" role="toolbar" aria-label="Controles">
+        <div class="tb-group">
+          <button type="button" class="btn-tool" id="btn-camera"><i class="bi bi-camera-video" aria-hidden="true"></i><span>Iniciar cámara</span></button>
+          <button type="button" class="btn-tool" id="btn-calibrate" disabled><i class="bi bi-bullseye" aria-hidden="true"></i><span>Calibrar</span></button>
+          <button type="button" class="btn-tool" id="btn-mirror" aria-pressed="true" title="Vista espejo (no cambia la lateralidad)"><i class="bi bi-symmetry-vertical" aria-hidden="true"></i><span>Espejo</span></button>
+        </div>
+        <div class="tb-group mode-switch" role="group" aria-label="Modo de envío">
+          <button type="button" class="btn-mode" id="btn-local" aria-pressed="true"><i class="bi bi-pc-display" aria-hidden="true"></i><span>Modo local</span></button>
+          <button type="button" class="btn-mode btn-arm" id="btn-arm" aria-pressed="false"><i class="bi bi-send" aria-hidden="true"></i><span>Habilitar envío</span></button>
+        </div>
+        <button type="button" class="btn-stop" id="btn-stop" aria-keyshortcuts="Space Escape" aria-describedby="stop-help">
+          <i class="bi bi-stop-circle-fill" aria-hidden="true"></i><span>DETENER</span>
+        </button>
+        <span id="stop-help" class="visually-hidden">Atajo: barra espaciadora o Escape. Envía DETENER y deshabilita el envío.</span>
+      </div>
+
+      <div class="readouts" aria-live="polite">
+        <article class="ro" id="ro-left" data-side="left">
+          <h2><i class="bi bi-hand-index-thumb" aria-hidden="true"></i> Mano izquierda <small>desplazamiento</small></h2>
+          <p class="ro-main" id="ro-left-g">—</p>
+          <p class="ro-sub mono" id="ro-left-m">sin detectar</p>
+        </article>
+        <article class="ro" id="ro-right" data-side="right">
+          <h2><i class="bi bi-hand-index" aria-hidden="true"></i> Mano derecha <small>mecanismos</small></h2>
+          <p class="ro-main" id="ro-right-g">—</p>
+          <p class="ro-sub mono" id="ro-right-m">sin detectar</p>
+        </article>
+        <article class="ro">
+          <h2><i class="bi bi-signpost-split" aria-hidden="true"></i> Comando solicitado</h2>
+          <p class="ro-main mono" id="ro-cmd">—</p>
+          <p class="ro-sub" id="ro-cmd-sub">Gesto → comando del catálogo</p>
+        </article>
+        <article class="ro">
+          <h2><i class="bi bi-arrow-left-right" aria-hidden="true"></i> Aceptación HTTP</h2>
+          <p class="ro-main mono" id="ro-http">—</p>
+          <p class="ro-sub" id="ro-http-sub">POST /vehiculos/{id}/movimientos</p>
+        </article>
+        <article class="ro ro-wide">
+          <h2><i class="bi bi-broadcast" aria-hidden="true"></i> Último evento WSS</h2>
+          <p class="ro-main mono" id="ro-ws">—</p>
+          <p class="ro-sub" id="ro-ws-sub">Un evento confirma que la API publicó la orden, no que el vehículo se movió.</p>
+        </article>
+      </div>
+    </section>
+
+    <!-- ============ Sesión, leyenda y consola ============ -->
+    <aside class="side-col">
+      <section class="panel" aria-labelledby="ses-title">
+        <h2 class="panel-title" id="ses-title"><i class="bi bi-person-badge" aria-hidden="true"></i> Sesión y unidad</h2>
+        <form id="login-form" novalidate>
+          <label class="field"><span>Correo o usuario</span>
+            <input type="text" id="login-user" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="120" required>
+          </label>
+          <label class="field"><span>Contraseña</span>
+            <input type="password" id="login-pass" autocomplete="current-password" maxlength="200" required>
+          </label>
+          <p class="form-error" id="login-error" role="alert" hidden></p>
+          <button type="submit" class="btn-primary" id="login-submit">Iniciar sesión</button>
+          <p class="note">Usa la misma cuenta de la aplicación CONTROL. El token se guarda solo en esta pestaña.</p>
+        </form>
+        <div id="session-box" hidden>
+          <p class="who"><span id="who-name">—</span> <span class="tag" id="who-role">—</span>
+            <button type="button" class="link-btn" id="btn-logout">Salir</button></p>
+          <label class="field"><span>Unidad a validar</span>
+            <select id="unit-select"></select>
+          </label>
+          <p class="note" id="unit-note">—</p>
+        </div>
+      </section>
+
+      <section class="panel" aria-labelledby="leg-title">
+        <h2 class="panel-title" id="leg-title"><i class="bi bi-hand-thumbs-up" aria-hidden="true"></i> Gestos → comandos</h2>
+        <div class="table-wrap">
+          <table class="legend" id="legend">
+            <caption class="visually-hidden">Correspondencia de gestos y comandos reales del catálogo</caption>
+            <thead><tr><th scope="col">Mano</th><th scope="col">Gesto</th><th scope="col">Comando</th></tr></thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <p class="note">Sostén el gesto 0.25 s (0.6 s para Encender, Luces y Bocina). Mano abierta recta = neutral. <strong>Ambos puños = DETENER</strong>.</p>
+      </section>
+
+      <section class="panel panel-log" aria-labelledby="log-title">
+        <h2 class="panel-title" id="log-title"><i class="bi bi-terminal" aria-hidden="true"></i> Consola
+          <button type="button" class="link-btn ms-auto" id="btn-log-clear">Limpiar</button></h2>
+        <ol class="log" id="log" aria-live="polite" aria-relevant="additions"></ol>
+      </section>
+    </aside>
+  </main>
+
+  <footer class="footer">
+    <p>Práctica 5.1 · Visión por computadora para IoT · Desarrollado por <strong>Mario García Terrazas</strong> · Instituto Tecnológico de Pachuca</p>
+    <p class="muted">MediaPipe Hand Landmarker (Google, Apache 2.0) · API FastAPI en AWS EC2 + Amazon RDS · El video nunca sale de tu navegador.</p>
+  </footer>
+
+  <div class="toast-zone" id="toast-zone" aria-live="assertive"></div>
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,189 @@
+/**
+ * Motor de gestos PURO (sin DOM, sin red, sin estado global): recibe los 21 landmarks de UNA mano,
+ * su lateralidad ya corregida, la configuración y el gesto anterior (para la histéresis), y devuelve un gesto candidato.
+ * Se puede reutilizar tal cual en la aplicación CONTROL.
+ *
+ * Landmarks de MediaPipe Hand Landmarker:
+ *   0 muñeca · 1–4 pulgar (CMC, MCP, IP, punta) · 5–8 índice (MCP, PIP, DIP, punta) · 9–12 medio
+ *   13–16 anular · 17–20 meñique
+ *
+ * Geometría empleada
+ *   - Vector 0→9 (muñeca → MCP del medio): eje de la palma. Su inclinación da el desplazamiento (mano izquierda):
+ *       roll  = inclinación lateral en el plano de la cámara (positivo = hacia la derecha de la persona)
+ *       pitch = inclinación hacia la cámara (positivo = dedos hacia la cámara / "empujar")
+ *   - Ángulo interior en la PIP (MCP–PIP–punta): ~180° dedo extendido, <120° doblado.
+ *   - Pulgar: ángulo en la IP (2–3–4) y distancia punta-pulgar(4) → MCP medio(9) normalizada por la palma.
+ *   - Pinza: distancia 4–8 dividida entre la longitud de la palma 0–9 (independiente de la distancia a la cámara).
+ * Se usan las coordenadas "world" (metros, 3D) cuando existen; si no, las normalizadas corregidas por la relación de aspecto.
+ */
+
+export const LM = Object.freeze({
+  WRIST: 0, THUMB_CMC: 1, THUMB_MCP: 2, THUMB_IP: 3, THUMB_TIP: 4,
+  INDEX_MCP: 5, INDEX_PIP: 6, INDEX_DIP: 7, INDEX_TIP: 8,
+  MIDDLE_MCP: 9, MIDDLE_PIP: 10, MIDDLE_DIP: 11, MIDDLE_TIP: 12,
+  RING_MCP: 13, RING_PIP: 14, RING_DIP: 15, RING_TIP: 16,
+  PINKY_MCP: 17, PINKY_PIP: 18, PINKY_DIP: 19, PINKY_TIP: 20
+});
+
+const FINGERS = Object.freeze({
+  index: [5, 6, 8], middle: [9, 10, 12], ring: [13, 14, 16], pinky: [17, 18, 20]
+});
+
+/** Gestos que reconoce el motor y su tipo. */
+export const GESTURES = Object.freeze({
+  IZQ_ADELANTE: 'move', IZQ_ATRAS: 'move', IZQ_INCLINA_IZQ: 'move', IZQ_INCLINA_DER: 'move', IZQ_NEUTRO: 'neutral',
+  DER_INDICE: 'move', DER_V: 'move', DER_L: 'move', DER_PINZA: 'move',
+  DER_PULGAR_ARRIBA: 'toggle', DER_TRES: 'toggle', DER_SHAKA: 'toggle', DER_ABIERTA: 'neutral',
+  PUNO: 'fist', AMBIGUO: 'ambiguous'
+});
+
+// ---------------------------------------------------------------- vectores
+export const sub = (a, b) => ({ x: a.x - b.x, y: a.y - b.y, z: (a.z ?? 0) - (b.z ?? 0) });
+export const norm = (v) => Math.hypot(v.x, v.y, v.z);
+export const dist = (a, b) => norm(sub(a, b));
+const DEG = 180 / Math.PI;
+
+/** Ángulo interior en b (grados) formado por a-b-c. 180 = recto. */
+export function angleAt(a, b, c) {
+  const u = sub(a, b);
+  const v = sub(c, b);
+  const d = norm(u) * norm(v);
+  if (!d) return 0;
+  return Math.acos(Math.max(-1, Math.min(1, (u.x * v.x + u.y * v.y + u.z * v.z) / d))) * DEG;
+}
+
+/** Puntos isotrópicos: world (metros) si hay; si no, normalizados escalados por el aspecto (x·w/h, z·w/h). */
+export function isoPoints(hand) {
+  if (Array.isArray(hand.world) && hand.world.length === 21) return hand.world;
+  const k = hand.aspect || 1;
+  return hand.landmarks.map((p) => ({ x: p.x * k, y: p.y, z: (p.z ?? 0) * k }));
+}
+
+export function validHand(hand) {
+  return Boolean(hand && Array.isArray(hand.landmarks) && hand.landmarks.length === 21
+    && hand.landmarks.every((p) => p && Number.isFinite(p.x) && Number.isFinite(p.y))
+    && (hand.side === 'left' || hand.side === 'right'));
+}
+
+/** Estado de cada dedo: true extendido · false doblado · null indeciso. Más métricas de pulgar y pinza. */
+export function handShape(pts, img, cfg) {
+  const palm = dist(pts[0], pts[9]) || 1e-6;
+  const fingers = {};
+  const angles = {};
+  for (const [name, [mcp, pip, tip]] of Object.entries(FINGERS)) {
+    const a = angleAt(pts[mcp], pts[pip], pts[tip]);
+    const farther = dist(pts[0], pts[tip]) > dist(pts[0], pts[pip]);
+    angles[name] = Math.round(a);
+    fingers[name] = a >= cfg.FINGER_EXTENDED_DEG && farther ? true
+      : (a <= cfg.FINGER_FOLDED_DEG || !farther) ? false : null;
+  }
+  const thumbAngle = angleAt(pts[2], pts[3], pts[4]);
+  const thumbOut = thumbAngle >= cfg.THUMB_EXTENDED_DEG && dist(pts[4], pts[9]) / palm >= cfg.THUMB_OUT_RATIO;
+  // "Pulgar arriba" en la IMAGEN (y crece hacia abajo): punta por encima de su MCP y dirección casi vertical
+  const ti = sub(img[4], img[2]);
+  const thumbUp = thumbOut && ti.y < 0 && Math.abs(ti.y) > 1.5 * Math.abs(ti.x);
+  return {
+    fingers, angles, thumbOut, thumbUp,
+    thumbAngle: Math.round(thumbAngle),
+    pinch: dist(pts[4], pts[8]) / palm,
+    palm
+  };
+}
+
+/** Inclinación del vector 0→9 desde el punto de vista de la persona. */
+export function tilt(pts, cfg) {
+  const v = sub(pts[9], pts[0]);
+  let roll = Math.atan2(-v.x, -v.y) * DEG;               // la imagen NO está espejada: x de cámara = derecha de la cámara
+  let pitch = Math.atan2(-v.z, Math.hypot(v.x, v.y)) * DEG;
+  if (cfg.INVERT_ROLL) roll = -roll;
+  if (cfg.INVERT_PITCH) pitch = -pitch;
+  return { roll, pitch };
+}
+
+const clamp01 = (n) => Math.max(0, Math.min(1, n));
+const result = (side, gesture, score, metrics) => ({ side, gesture, kind: GESTURES[gesture], score: Math.round(score * 100) / 100, metrics });
+
+/**
+ * @param {{side:'left'|'right', landmarks:Array, world?:Array, aspect?:number}} hand  lateralidad ya corregida
+ * @param {object} cfg        CONFIG.GESTURE (umbrales)
+ * @param {object} calib      { left: { roll0, pitch0 } }  neutro calibrado (grados)
+ * @param {string|null} prev  gesto anterior de esa mano (histéresis)
+ * @returns {{side, gesture, kind, score, metrics}}  score = puntuación HEURÍSTICA (no es la confianza del modelo)
+ */
+export function classifyHand(hand, cfg, calib = {}, prev = null) {
+  if (!validHand(hand)) return result(hand?.side ?? 'left', 'AMBIGUO', 0, { motivo: 'landmarks inválidos' });
+  const pts = isoPoints(hand);
+  const img = hand.landmarks.map((p) => ({ x: p.x * (hand.aspect || 1), y: p.y, z: 0 }));
+  const s = handShape(pts, img, cfg);
+  const f = s.fingers;
+  const ext = ['index', 'middle', 'ring', 'pinky'].filter((k) => f[k] === true).length;
+  const fold = ['index', 'middle', 'ring', 'pinky'].filter((k) => f[k] === false).length;
+  const base = { dedos: f, angulos: s.angles, pulgar: s.thumbOut, pinza: Math.round(s.pinch * 100) / 100 };
+
+  if (fold === 4 && !s.thumbOut) return result(hand.side, 'PUNO', 1, base);
+
+  return hand.side === 'left'
+    ? classifyLeft(hand.side, pts, s, ext, cfg, calib.left || { roll0: 0, pitch0: 0 }, prev, base)
+    : classifyRight(hand.side, s, ext, fold, cfg, prev, base);
+}
+
+function classifyLeft(side, pts, s, ext, cfg, cal, prev, base) {
+  if (ext < 3) return result(side, 'AMBIGUO', 0.2, { ...base, motivo: 'mano izquierda no está abierta' });
+  const t = tilt(pts, cfg);
+  let roll = t.roll - (cal.roll0 || 0);
+  let pitch = t.pitch - (cal.pitch0 || 0);
+  if (Math.abs(roll) < cfg.TILT_DEADZONE_DEG) roll = 0;          // zona muerta
+  if (Math.abs(pitch) < cfg.TILT_DEADZONE_DEG) pitch = 0;
+  const m = { ...base, roll: Math.round(roll), pitch: Math.round(pitch) };
+
+  const axisOf = (g) => (g === 'IZQ_ADELANTE' || g === 'IZQ_ATRAS' ? 'pitch' : g === 'IZQ_INCLINA_IZQ' || g === 'IZQ_INCLINA_DER' ? 'roll' : null);
+  const gestureFor = (axis, v) => (axis === 'pitch' ? (v > 0 ? 'IZQ_ADELANTE' : 'IZQ_ATRAS') : (v > 0 ? 'IZQ_INCLINA_DER' : 'IZQ_INCLINA_IZQ'));
+  const prevAxis = axisOf(prev);
+  const thr = (axis) => (axis === prevAxis ? cfg.TILT_EXIT_DEG : cfg.TILT_ENTER_DEG);    // histéresis
+  const over = { roll: Math.abs(roll) >= thr('roll'), pitch: Math.abs(pitch) >= thr('pitch') };
+
+  // Mantener el eje activo mientras siga por encima del umbral de salida (evita parpadeo)
+  if (prevAxis && over[prevAxis]) {
+    const v = prevAxis === 'roll' ? roll : pitch;
+    const g = gestureFor(prevAxis, v);
+    if (g === prev) return result(side, g, clamp01((Math.abs(v) - cfg.TILT_DEADZONE_DEG) / (cfg.TILT_ENTER_DEG - cfg.TILT_DEADZONE_DEG)), m);
+  }
+  if (!over.roll && !over.pitch) return result(side, 'IZQ_NEUTRO', 1 - clamp01(Math.max(Math.abs(roll), Math.abs(pitch)) / cfg.TILT_ENTER_DEG), m);
+  if (over.roll && over.pitch && Math.abs(Math.abs(roll) - Math.abs(pitch)) < cfg.TILT_MARGIN_DEG) {
+    return result(side, 'AMBIGUO', 0.3, { ...m, motivo: 'dos inclinaciones a la vez' });
+  }
+  const axis = Math.abs(roll) >= Math.abs(pitch) ? 'roll' : 'pitch';
+  const v = axis === 'roll' ? roll : pitch;
+  return result(side, gestureFor(axis, v), clamp01((Math.abs(v) - cfg.TILT_DEADZONE_DEG) / (cfg.TILT_ENTER_DEG - cfg.TILT_DEADZONE_DEG)), m);
+}
+
+function classifyRight(side, s, ext, fold, cfg, prev, base) {
+  const f = s.fingers;
+  const pinchThr = prev === 'DER_PINZA' ? cfg.PINCH_OPEN_RATIO : cfg.PINCH_CLOSE_RATIO;     // histéresis de pinza
+  // "OK": índice tocando al pulgar y los otros tres extendidos -> pinza cerrada
+  if (s.pinch < pinchThr && f.middle === true && f.ring === true && f.pinky === true) {
+    return result(side, 'DER_PINZA', clamp01(1 - s.pinch / pinchThr), base);
+  }
+  if (fold === 4) {
+    if (s.thumbUp) return result(side, 'DER_PULGAR_ARRIBA', 0.9, base);
+    return result(side, 'AMBIGUO', 0.3, { ...base, motivo: 'puño con pulgar de lado' });
+  }
+  if (ext === 4) return result(side, 'DER_ABIERTA', 1, base);
+  const is = (i, m, r, p) => f.index === i && f.middle === m && f.ring === r && f.pinky === p;
+  if (is(true, false, false, false)) {
+    if (s.thumbOut && s.pinch >= cfg.L_OPEN_RATIO) return result(side, 'DER_L', clamp01(s.pinch / (cfg.L_OPEN_RATIO * 1.4)), base);
+    if (!s.thumbOut) return result(side, 'DER_INDICE', 0.9, base);
+    return result(side, 'AMBIGUO', 0.4, { ...base, motivo: 'índice con pulgar a medias' });
+  }
+  if (is(true, true, false, false)) return result(side, 'DER_V', 0.9, base);
+  if (is(true, true, true, false)) return result(side, 'DER_TRES', 0.9, base);
+  if (is(false, false, false, true) && s.thumbOut) return result(side, 'DER_SHAKA', 0.9, base);
+  return result(side, 'AMBIGUO', 0.2, { ...base, motivo: 'combinación de dedos no reconocida' });
+}
+
+/** Lateralidad real de la persona a partir de la etiqueta de MediaPipe. */
+export function realSide(label, inverted) {
+  const l = String(label || '').toLowerCase();
+  if (l !== 'left' && l !== 'right') return null;
+  return inverted ? (l === 'left' ? 'right' : 'left') : l;
+}
