@@ -3,8 +3,8 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { classifyHand, angleAt, realSide, tilt, validHand } from '../js/gesture-engine.js';
-import { CONFIG } from '../js/config.js';
+import { classifyHand, angleAt, realSide, tilt, validHand } from '../assets/js/gesture-engine.js';
+import { CONFIG } from '../assets/js/config.js';
 import { makeHand, FIST } from './synthetic-hands.mjs';
 
 const G = CONFIG.GESTURE;

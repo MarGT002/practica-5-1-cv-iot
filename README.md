@@ -19,18 +19,35 @@ Cámara ─► camera.js ─► hand-tracker.js ─► gesture-engine.js ─► 
                      ui.js ◄──────────── app.js (orquestación) ◄──────────── ws-client.js ◄──────────── WSS /ws/vehiculos/{id} (evento «movimiento»)
 ```
 
+### Estructura del proyecto
+
+```
+practica-5-1-cv-iot/
+├── index.html                 página única (punto de entrada)
+├── assets/                    recursos que sirve el navegador
+│   ├── css/styles.css
+│   ├── img/favicon.svg
+│   └── js/                    módulos ES6 (uno por responsabilidad)
+│       ├── app.js  config.js  ui.js
+│       ├── camera.js  hand-tracker.js  gesture-engine.js
+│       └── command-controller.js  command-adapter.js  api-client.js  ws-client.js
+├── tests/                     pruebas (Node, no se publican en la página)
+├── docs/                      documentación: pruebas, despliegue, integración
+├── package.json  vercel.json  .gitignore  README.md
+```
+
 | Módulo | Responsabilidad | Depende de |
 |---|---|---|
-| `js/config.js` | URLs, rutas reales, umbrales, tiempos, mapa gesto→comando. Sin secretos. | — |
-| `js/camera.js` | Permiso de cámara (`getUserMedia({video:true, audio:false})`), metadatos, liberar tracks. | — |
-| `js/hand-tracker.js` | Carga MediaPipe (versión fijada), modo VIDEO, `numHands: 2`, ciclo `requestAnimationFrame` + `detectForVideo` solo con fotogramas nuevos, dibujo de 21 puntos. | config |
-| `js/gesture-engine.js` | **Función pura** `classifyHand(mano, umbrales, calibración, gestoAnterior)` → gesto candidato. Geometría 0→9, ángulos PIP, pinza 4–8/0–9, histéresis. | — |
-| `js/command-controller.js` | Estados DESARMADO/LOCAL/ARMADO/ENVIANDO/ERROR, filtro temporal, arbitraje, DETENER prioritario, enclavamiento, vigilancia. **Sin DOM ni red.** | adaptador (interfaz) |
-| `js/command-adapter.js` | `send(nombre)` → `id_comando` del catálogo → REST. Reemplazable por el cliente de CONTROL. | api-client |
-| `js/api-client.js` | Fetch centralizado: timeout, HTTP no exitoso, JSON inválido, token Bearer en `sessionStorage`. | config |
-| `js/ws-client.js` | WSS con reconexión creciente y límite, filtro por vehículo y tipo, cierres de seguridad. | config |
-| `js/ui.js` | Solo DOM, siempre `textContent`. | — |
-| `js/app.js` | Une los módulos, indicadores, calibración, atajos y seguridad de la página. | todos |
+| `assets/js/config.js` | URLs, rutas reales, umbrales, tiempos, mapa gesto→comando. Sin secretos. | — |
+| `assets/js/camera.js` | Permiso de cámara (`getUserMedia({video:true, audio:false})`), metadatos, liberar tracks. | — |
+| `assets/js/hand-tracker.js` | Carga MediaPipe (versión fijada), modo VIDEO, `numHands: 2`, ciclo `requestAnimationFrame` + `detectForVideo` solo con fotogramas nuevos, dibujo de 21 puntos. | config |
+| `assets/js/gesture-engine.js` | **Función pura** `classifyHand(mano, umbrales, calibración, gestoAnterior)` → gesto candidato. Geometría 0→9, ángulos PIP, pinza 4–8/0–9, histéresis. | — |
+| `assets/js/command-controller.js` | Estados DESARMADO/LOCAL/ARMADO/ENVIANDO/ERROR, filtro temporal, arbitraje, DETENER prioritario, enclavamiento, vigilancia. **Sin DOM ni red.** | adaptador (interfaz) |
+| `assets/js/command-adapter.js` | `send(nombre)` → `id_comando` del catálogo → REST. Reemplazable por el cliente de CONTROL. | api-client |
+| `assets/js/api-client.js` | Fetch centralizado: timeout, HTTP no exitoso, JSON inválido, token Bearer en `sessionStorage`. | config |
+| `assets/js/ws-client.js` | WSS con reconexión creciente y límite, filtro por vehículo y tipo, cierres de seguridad. | config |
+| `assets/js/ui.js` | Solo DOM, siempre `textContent`. | — |
+| `assets/js/app.js` | Une los módulos, indicadores, calibración, atajos y seguridad de la página. | todos |
 
 ### Dependencias y versiones
 

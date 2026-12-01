@@ -4,8 +4,8 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CommandController, STATES } from '../js/command-controller.js';
-import { CONFIG } from '../js/config.js';
+import { CommandController, STATES } from '../assets/js/command-controller.js';
+import { CONFIG } from '../assets/js/config.js';
 
 const tick = () => new Promise((r) => setImmediate(r));
 

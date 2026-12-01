@@ -6,12 +6,12 @@
  *
  * Usa la API que indiques (local o AWS). No la ejecutes contra una unidad con el ESP8266 conectado.
  */
-import { CONFIG } from '../js/config.js';
-import { ApiClient } from '../js/api-client.js';
-import { RestCommandAdapter } from '../js/command-adapter.js';
-import { WsClient } from '../js/ws-client.js';
-import { CommandController, STATES } from '../js/command-controller.js';
-import { classifyHand } from '../js/gesture-engine.js';
+import { CONFIG } from '../assets/js/config.js';
+import { ApiClient } from '../assets/js/api-client.js';
+import { RestCommandAdapter } from '../assets/js/command-adapter.js';
+import { WsClient } from '../assets/js/ws-client.js';
+import { CommandController, STATES } from '../assets/js/command-controller.js';
+import { classifyHand } from '../assets/js/gesture-engine.js';
 import { makeHand, FIST } from './synthetic-hands.mjs';
 
 const BASE = process.env.CV_API || 'http://127.0.0.1:8000';
