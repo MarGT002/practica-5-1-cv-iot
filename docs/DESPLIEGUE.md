@@ -1,6 +1,15 @@
 # Publicar en `https://appt1.deguel.site/cv/` (EC2 + Caddy)
 
 La página es estática (HTML, CSS y JS), así que la sirve el mismo Caddy que ya publica la API, en la subcarpeta `/cv/`.
+
+**Forma rápida (recomendada):** en la EC2 ejecuta
+
+```bash
+cd ~ && git clone https://github.com/MarGT002/practica-5-1-cv-iot.git    # la primera vez (después: git -C ~/practica-5-1-cv-iot pull)
+bash ~/practica-5-1-cv-iot/deploy/publicar-cv.sh
+```
+El script copia la página, respalda el Caddyfile en `Caddyfile.antes-cv`, **agrega** el bloque `/cv/` sin tocar tus líneas,
+valida antes de aplicar y comprueba la página y la API. Abajo están los mismos pasos a mano.
 Ventajas: HTTPS con el mismo certificado, **mismo origen que la API** (no hay que tocar CORS) y nada que contratar.
 Solo se publican `index.html` y `assets/` (las pruebas y la documentación no).
 

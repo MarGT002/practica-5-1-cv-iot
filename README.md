@@ -34,6 +34,7 @@ practica-5-1-cv-iot/
 │       └── command-controller.js  command-adapter.js  api-client.js  ws-client.js
 ├── tests/                     pruebas (Node, no se publican en la página)
 ├── docs/                      documentación: pruebas, despliegue, integración
+├── deploy/publicar-cv.sh      publica en appt1.deguel.site/cv/ (EC2 + Caddy)
 ├── package.json  .gitignore  README.md
 ```
 
