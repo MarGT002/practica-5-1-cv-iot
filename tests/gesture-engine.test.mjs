@@ -141,3 +141,12 @@ test('mano abierta real (dedos algo flexionados) sigue siendo abierta, no ambigu
     assert.equal(cls(makeHand({ curl: relaxed, noise: 0.001, seed })), 'IZQ_NEUTRO');   // ~1 mm (la app además suaviza)
   }
 });
+
+test('tres dedos realista: anular algo doblado y meñique a medias sigue siendo LUCES, sin confundirse con V ni abierta', () => {
+  const R = (curl) => makeHand({ side: 'right', thumb: 'in', curl });
+  assert.equal(cls(R({ ring: 20, pinky: 95 })), 'DER_TRES');          // anular no del todo recto
+  assert.equal(cls(R({ ring: 18, pinky: 40 })), 'DER_TRES');          // meñique solo a medias
+  assert.equal(cls(R({ ring: 95, pinky: 95 })), 'DER_V');
+  assert.equal(cls(R({})), 'DER_ABIERTA');
+  assert.equal(cls(R({ pinky: 8 })), 'DER_ABIERTA');
+});

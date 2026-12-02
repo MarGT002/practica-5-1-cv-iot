@@ -233,7 +233,12 @@ function classifyRight(side, s, ext, fold, cfg, prev, base) {
     return result(side, 'AMBIGUO', 0.4, { ...base, motivo: 'índice con pulgar a medias' });
   }
   if (is(true, true, false, false)) return result(side, 'DER_V', 0.9, base);
-  if (is(true, true, true, false)) return result(side, 'DER_TRES', 0.9, base);
+  // Tres dedos (índice, medio, anular). Al doblar el meñique el anular casi nunca queda recto (van unidos por tendones),
+  // así que basta con que el anular esté claramente más estirado que el meñique.
+  const A = s.angles;
+  const ringUp = f.ring === true || (f.ring === null && A.ring >= cfg.FINGER_FOLDED_DEG + 15);
+  const pinkyDown = f.pinky === false || (f.pinky === null && A.pinky <= A.ring - cfg.THREE_GAP_DEG);
+  if (f.index === true && f.middle === true && ringUp && pinkyDown) return result(side, 'DER_TRES', 0.9, base);
   if (is(false, false, false, true) && s.thumbOut) return result(side, 'DER_SHAKA', 0.9, base);
   return result(side, 'AMBIGUO', 0.2, { ...base, motivo: 'combinación de dedos no reconocida' });
 }

@@ -87,7 +87,8 @@ export const CONFIG = Object.freeze({
     THUMB_OUT_RATIO: 0.65,       // dist(4, 9) / palma: pulgar "afuera" (separado de la palma)
     PINCH_CLOSE_RATIO: 0.28,     // dist(4, 8) / dist(0, 9)
     PINCH_OPEN_RATIO: 0.38,      // histéresis de la pinza
-    L_OPEN_RATIO: 0.85           // pulgar-índice separados (L)
+    L_OPEN_RATIO: 0.85,          // pulgar-índice separados (L)
+    THREE_GAP_DEG: 25            // tres dedos: el meñique al menos 25° más doblado que el anular
   }),
 
   CONTROL: Object.freeze({
