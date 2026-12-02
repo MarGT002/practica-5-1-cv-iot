@@ -11,7 +11,7 @@ import { ApiClient } from '../assets/js/api-client.js';
 import { RestCommandAdapter } from '../assets/js/command-adapter.js';
 import { WsClient } from '../assets/js/ws-client.js';
 import { CommandController, STATES } from '../assets/js/command-controller.js';
-import { classifyHand } from '../assets/js/gesture-engine.js';
+import { classifyHand, leftMeasures, neutralFrom } from '../assets/js/gesture-engine.js';
 import { makeHand, FIST } from './synthetic-hands.mjs';
 
 const BASE = process.env.CV_API || 'http://127.0.0.1:8000';
@@ -20,6 +20,7 @@ const USER = process.env.CV_USER;
 const PASS = process.env.CV_PASS;
 if (!USER || !PASS) { console.error('Define CV_USER y CV_PASS'); process.exit(2); }
 
+const CAL = { left: neutralFrom([leftMeasures(makeHand({ side: 'left' }))]) };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const rows = [];
 const fails = [];
@@ -84,7 +85,7 @@ async function main() {
     for (let k = 0; k < ms; k += 50) {
       t += 50;
       const hands = handsFn().map((h) => {
-        const g = classifyHand(h, CONFIG.GESTURE, { left: { roll0: 0, pitch0: 0 } }, prev[h.side]);
+        const g = classifyHand(h, CONFIG.GESTURE, CAL, prev[h.side]);
         prev[h.side] = g.gesture;
         return { side: g.side, gesture: g.gesture, kind: g.kind };
       });
@@ -192,7 +193,7 @@ async function main() {
   c3.setCatalog(adapter.names);
   c3.iniciar(); c3.armar();
   let t3 = 0;
-  const f3 = async (fn, ms) => { for (let k = 0; k < ms; k += 50) { t3 += 50; c3.actualizar({ t: t3, hands: fn().map((h) => { const g = classifyHand(h, CONFIG.GESTURE, {}, null); return { side: g.side, gesture: g.gesture, kind: g.kind }; }) }); await sleep(5); } await sleep(300); };
+  const f3 = async (fn, ms) => { for (let k = 0; k < ms; k += 50) { t3 += 50; c3.actualizar({ t: t3, hands: fn().map((h) => { const g = classifyHand(h, CONFIG.GESTURE, CAL, null); return { side: g.side, gesture: g.gesture, kind: g.kind }; }) }); await sleep(5); } await sleep(300); };
   await f3(H.neutral, 300);
   await f3(H.IZQ_ADELANTE, 400);
   const stopAfter = ev3.find((e) => e.tp === 'response' && e.afterFault);

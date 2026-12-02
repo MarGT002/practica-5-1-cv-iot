@@ -76,7 +76,7 @@ body {
 }
 @media (min-width: 1080px) { .layout { grid-template-columns: minmax(0, 1fr) 390px; align-items: start; } }
 .stage-col { display: grid; gap: 12px; min-width: 0; }
-.side-col { display: grid; gap: 14px; min-width: 0; }
+.side-col { display: grid; gap: 14px; min-width: 0; grid-template-columns: minmax(0, 1fr); }
 
 /* ---------- Escenario: video + canvas alineados ---------- */
 .stage {
@@ -196,7 +196,7 @@ body {
 .panel-log { display: flex; flex-direction: column; }
 .log { list-style: none; margin: 0; padding: 8px; height: 260px; overflow-y: auto; border-radius: 10px; background: #07061a; border: 1px solid var(--line);
        font: 400 .74rem/1.5 var(--font-mono); }
-.log li { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 6px; overflow-wrap: anywhere; }
+.log li { display: grid; grid-template-columns: 82px minmax(0, 1fr); gap: 6px; overflow-wrap: anywhere; }
 .log time { color: var(--dim); }
 .log li[data-l="ok"] span { color: var(--ok); }
 .log li[data-l="warn"] span { color: var(--wait); }
@@ -228,3 +228,42 @@ body {
   .log { height: 200px; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+/* =========================================================
+   Escritorio: todo cabe en la ventana, sin desplazamiento.
+   El video toma el espacio libre; leyenda y consola se desplazan por dentro.
+   ========================================================= */
+@media (min-width: 1080px) and (min-height: 600px) {
+  html, body { height: 100%; overflow: hidden; }
+  body { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; grid-template-columns: minmax(0, 1fr); height: 100dvh; }
+  .topbar { position: static; padding-top: 8px; padding-bottom: 8px; }
+  .brand h1 { font-size: 1.3rem; }
+  .layout { min-height: 0; width: 100%; padding-top: 12px; padding-bottom: 10px; gap: 14px;
+            grid-template-columns: minmax(0, 1fr) clamp(320px, 24vw, 390px); align-items: stretch; }
+  .stage-col { min-height: 0; grid-template-rows: minmax(0, 1fr) auto auto; gap: 10px; }
+  .stage { max-width: none; max-height: none; width: 100%; height: 100%; aspect-ratio: auto; }
+  .readouts { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+  .ro { padding: 8px 10px; }
+  .ro-wide { grid-column: auto; }
+  .ro-main { font-size: .95rem; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .ro-sub { font-size: .72rem; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .btn-stop { min-height: 50px; }
+  .side-col { min-height: 0; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1.2fr) minmax(0, 1fr); gap: 10px; }
+  .field select { width: 100%; min-width: 0; text-overflow: ellipsis; }
+  .side-col .panel { padding: 10px 12px; min-height: 0; display: flex; flex-direction: column; }
+  .panel-title { margin-bottom: 6px; font-size: .92rem; }
+  .field { margin-bottom: 6px; }
+  .field input, .field select { height: 38px; }
+  .btn-primary { min-height: 40px; }
+  .note { margin-top: 4px; font-size: .74rem; }
+  .table-wrap { flex: 1; min-height: 0; overflow-y: auto; }
+  .legend td { padding: 4px 6px; }
+  .legend td small { font-size: .7rem; }
+  .panel-log .log { flex: 1; height: auto; min-height: 0; }
+  .footer { padding: 4px 16px 6px; font-size: .72rem; display: flex; justify-content: center; column-gap: 12px; flex-wrap: wrap; }
+  .footer p { margin: 0; }
+}
+@media (min-width: 1080px) and (min-height: 600px) and (max-height: 760px) {
+  .brand p, .footer .muted { display: none; }
+  .ro-sub { -webkit-line-clamp: 1; }
+}

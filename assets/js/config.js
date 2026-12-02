@@ -61,6 +61,7 @@ export const CONFIG = Object.freeze({
   }),
 
   CAMERA: Object.freeze({ WIDTH: 960, HEIGHT: 540, MIRROR: true }),
+  SMOOTHING: 0.5,                // suavizado de landmarks (1 = sin suavizar)
 
   /**
    * Lateralidad: si la etiqueta de MediaPipe sale al revés respecto a la persona, poner true.
@@ -70,9 +71,9 @@ export const CONFIG = Object.freeze({
 
   // Umbrales iniciales (ajustables y guardados por la calibración)
   GESTURE: Object.freeze({
-    TILT_ENTER_DEG: 25,          // inclinación para activar un desplazamiento
-    TILT_EXIT_DEG: 15,           // histéresis: por debajo de esto se vuelve a neutral
-    TILT_DEADZONE_DEG: 12,       // zona muerta alrededor del neutro calibrado
+    TILT_ENTER_DEG: 20,          // inclinación para activar un desplazamiento
+    TILT_EXIT_DEG: 12,           // histéresis: por debajo de esto se vuelve a neutral
+    TILT_DEADZONE_DEG: 8,        // zona muerta alrededor del neutro calibrado
     TILT_MARGIN_DEG: 8,          // si dos ejes compiten con menos diferencia -> ambiguo
     INVERT_ROLL: false,
     INVERT_PITCH: false,

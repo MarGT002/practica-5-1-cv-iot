@@ -1,7 +1,7 @@
 import { CONFIG } from './config.js';
 import { Camera } from './camera.js';
 import { HandTracker } from './hand-tracker.js';
-import { classifyHand, handShape, isoPoints, realSide, tilt } from './gesture-engine.js';
+import { classifyHand, handShape, isoPoints, leftMeasures, neutralFrom, realSide } from './gesture-engine.js';
 import { CommandController, STATES } from './command-controller.js';
 import { ApiClient } from './api-client.js';
 import { RestCommandAdapter } from './command-adapter.js';
@@ -13,7 +13,7 @@ import * as ui from './ui.js';
  * Cada módulo se puede probar por separado; aquí no hay reglas de gestos ni contratos.
  */
 const $ = (id) => document.getElementById(id);
-const CAL_KEY = 'cv51.calibracion.v2';     // v2: lateralidad directa por defecto y umbral de dedos calibrado
+const CAL_KEY = 'cv51.calibracion.v3';     // v3: inclinación por escorzo (ratio0) además de lateralidad y umbral de dedos
 
 // ---------------------------------------------------------------- estado de la página
 const api = new ApiClient();
@@ -28,6 +28,7 @@ let catalogNames = null;
 let apiOk = null;
 let espOnline = false;
 const prevGesture = { left: null, right: null };
+const smooth = { left: null, right: null };   // landmarks suavizados por mano (reduce el temblor del detector)
 const pendingEvents = [];      // HTTP aceptados que esperan su evento WSS
 const earlyEvents = [];        // eventos WSS propios que llegaron ANTES que la respuesta HTTP (el backend publica y luego responde)
 let calibration = null;        // proceso de calibración en curso
@@ -63,7 +64,8 @@ if (!Camera.supported()) {
   ui.chip('chip-camera', 'bad', 'No disponible', 'Requiere HTTPS/localhost y un navegador con getUserMedia');
   ui.log('error', 'La cámara requiere contexto seguro (HTTPS o localhost) y getUserMedia.');
 }
-if (calib.at) ui.log('info', `Calibración guardada: neutro roll ${calib.left.roll0}°, pitch ${calib.left.pitch0}°, lateralidad ${calib.inverted ? 'invertida' : 'directa'}`);
+if (calib.at) ui.log('info', `Calibración guardada: ${calibText(calib)}`);
+else ui.log('warn', 'Sin calibrar: pulsa «Calibrar» para que avanzar/retroceder sean precisos (es obligatorio para habilitar el envío).');
 bindUi();
 checkHealth();
 setInterval(checkHealth, CONFIG.HEALTH_INTERVAL_MS);
@@ -149,13 +151,17 @@ function onFrame({ hands, t, fps }) {
   for (const h of hands) {
     const side = realSide(h.label, calib.inverted);
     if (!side) continue;
-    const hand = { side, landmarks: h.landmarks, world: h.world, aspect };
+    const sm = smoothHand(side, h);
+    const hand = { side, landmarks: sm.landmarks, world: sm.world, aspect };
     let g = classifyHand(hand, gestureCfg(), calib, prevGesture[side]);
     if (seen.has(side)) g = { ...g, gesture: 'AMBIGUO', kind: 'ambiguous', metrics: { motivo: 'dos manos con la misma lateralidad' } };
     seen.add(side);
-    classified.push({ ...g, landmarks: h.landmarks, world: h.world, label: h.label, labelScore: h.labelScore, aspect });
+    classified.push({ ...g, landmarks: sm.landmarks, world: sm.world, label: h.label, labelScore: h.labelScore, aspect });
   }
-  for (const s of ['left', 'right']) prevGesture[s] = classified.find((c) => c.side === s)?.gesture ?? null;
+  for (const s of ['left', 'right']) {
+    prevGesture[s] = classified.find((c) => c.side === s)?.gesture ?? null;
+    if (!seen.has(s)) smooth[s] = null;                 // la mano salió: se reinicia el suavizado
+  }
 
   tracker.draw(ctx, classified, { mirror: $('stage').dataset.mirror === 'true', colors: { left: '#22d3ee', right: '#f0abfc' } });
   if (calibration) { feedCalibration(classified, t); return; }
@@ -166,6 +172,16 @@ function onFrame({ hands, t, fps }) {
     showHands(classified);
     $('fps').textContent = `${fps} FPS · ${tracker.delegate}`;
   }
+}
+
+/** Promedio exponencial de los landmarks (α = CONFIG.SMOOTHING): menos temblor, ~1 fotograma de retardo. */
+function smoothHand(side, h) {
+  const a = CONFIG.SMOOTHING;
+  const prev = smooth[side];
+  const mix = (cur, old) => (old ? cur.map((p, i) => ({ x: old[i].x + a * (p.x - old[i].x), y: old[i].y + a * (p.y - old[i].y), z: (old[i].z ?? 0) + a * ((p.z ?? 0) - (old[i].z ?? 0)) })) : cur);
+  const out = { landmarks: mix(h.landmarks, prev?.landmarks), world: h.world ? mix(h.world, prev?.world) : null };
+  smooth[side] = out;
+  return out;
 }
 
 const GESTURE_TXT = {
@@ -234,32 +250,35 @@ function feedCalibration(hands, t) {
   (c.angles ??= []).push(Math.min(...angles));
   if (c.step === 2 && h.label === c.label1) { c.since = null; c.samples = []; paintCalibration('Esa parece la misma mano. Muestra la DERECHA.'); return; }
   c.since ??= t;
-  c.samples.push(tilt(pts, CONFIG.GESTURE));
+  c.samples.push(leftMeasures(h));
   const p = Math.min(1, (t - c.since) / 1500);
   paintCalibration(c.step === 1 ? 'Mantén la mano IZQUIERDA quieta…' : 'Mantén la mano DERECHA quieta…', p);
   if (p < 1) return;
 
   if (c.step === 1) {
-    const roll0 = avg(c.samples.map((s) => s.roll));
-    const pitch0 = avg(c.samples.map((s) => s.pitch));
-    if (Math.abs(roll0) > 35 || Math.abs(pitch0) > 40) { c.since = null; c.samples = []; paintCalibration('La mano está muy inclinada. Ponla recta, dedos hacia arriba.'); return; }
-    Object.assign(c, { step: 2, since: null, samples: [], label1: h.label, roll0, pitch0, deadline: t + 15000 });
+    const neutral = neutralFrom(c.samples);
+    if (Math.abs(neutral.roll0) > 35) { c.since = null; c.samples = []; paintCalibration('La mano está muy girada. Ponla recta, dedos hacia arriba.'); return; }
+    Object.assign(c, { step: 2, since: null, samples: [], label1: h.label, neutral, deadline: t + 15000 });
     paintCalibration('Ahora muestra SOLO tu mano DERECHA abierta.');
     return;
   }
   const inverted = c.label1 === 'Right';        // MediaPipe llamó "Right" a tu mano izquierda -> imagen sin espejo
   // Ángulo de "dedo extendido" adaptado a la mano de la persona: un poco por debajo del mínimo medido con la mano abierta
   const fingerExt = Math.round(Math.max(120, Math.min(160, avg(c.angles) - 12)));
-  calib = { inverted, left: { roll0: Math.round(c.roll0), pitch0: Math.round(c.pitch0) }, fingerExt, at: new Date().toISOString() };
+  calib = { inverted, left: c.neutral, fingerExt, at: new Date().toISOString() };
   try { localStorage.setItem(CAL_KEY, JSON.stringify(calib)); } catch { /* */ }
   calibration = null;
   $('calib').hidden = true;
-  const msg = `Calibrado: neutro roll ${calib.left.roll0}°, pitch ${calib.left.pitch0}° · dedo extendido ≥ ${fingerExt}° · lateralidad ${inverted ? 'invertida' : 'directa'}`;
+  const msg = `Calibrado: ${calibText(calib)}`;
   ui.log('ok', msg);
   ui.toast('Calibración guardada', 'ok');
 }
 
 const avg = (a) => a.reduce((s, x) => s + x, 0) / (a.length || 1);
+
+function calibText(c) {
+  return `neutro roll ${Math.round(c.left.roll0)}°, proporción palma ${c.left.ratio0.toFixed(2)} · dedo extendido ≥ ${c.fingerExt}° · lateralidad ${c.inverted ? 'invertida' : 'directa'}`;
+}
 
 /** Umbrales efectivos: los de config.js con el ángulo de dedo extendido medido en la calibración. */
 function gestureCfg() {
@@ -269,9 +288,10 @@ function gestureCfg() {
 function loadCalib() {
   try {
     const c = JSON.parse(localStorage.getItem(CAL_KEY) || 'null');
-    if (c && typeof c.inverted === 'boolean' && Number.isFinite(c.left?.roll0) && Number.isFinite(c.left?.pitch0)) return c;
+    if (c && typeof c.inverted === 'boolean' && Number.isFinite(c.left?.roll0) && Number.isFinite(c.left?.ratio0)
+      && Number.isFinite(c.left?.depth0) && Number.isFinite(c.fingerExt)) return c;
   } catch { /* */ }
-  return { inverted: CONFIG.HANDEDNESS_INVERTED, left: { roll0: 0, pitch0: 0 }, at: null };
+  return { inverted: CONFIG.HANDEDNESS_INVERTED, left: null, at: null };          // left null = neutro por defecto
 }
 
 // ---------------------------------------------------------------- eventos del controlador
@@ -510,6 +530,7 @@ function armBlockers() {
   if (apiOk !== true) r.push('API AWS no verificada');
   if (espOnline && !CONFIG.ALLOW_HARDWARE) r.push('el ESP8266 de esta unidad está en línea (la práctica no conecta hardware)');
   if (calibration) r.push('calibración en curso');
+  else if (!calib.at && !selfTest) r.push('falta calibrar (botón Calibrar)');
   return r;
 }
 

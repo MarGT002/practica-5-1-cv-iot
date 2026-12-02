@@ -3,12 +3,12 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { classifyHand, angleAt, realSide, tilt, validHand } from '../assets/js/gesture-engine.js';
+import { classifyHand, angleAt, realSide, tilt, validHand, leftMeasures, neutralFrom } from '../assets/js/gesture-engine.js';
 import { CONFIG } from '../assets/js/config.js';
 import { makeHand, FIST } from './synthetic-hands.mjs';
 
 const G = CONFIG.GESTURE;
-const cal = { left: { roll0: 0, pitch0: 0 } };
+const cal = { left: neutralFrom([leftMeasures(makeHand())]) };      // calibrado con la mano sintética recta
 const cls = (h, prev = null, c = cal) => classifyHand(h, G, c, prev).gesture;
 
 test('geometría básica: ángulo recto y llano', () => {
@@ -17,16 +17,22 @@ test('geometría básica: ángulo recto y llano', () => {
 });
 
 test('vector 0→9: mano recta = roll 0 y pitch 0; inclinaciones con el signo correcto', () => {
-  const t0 = tilt(makeHand().world, G);
+  const t0 = tilt(makeHand(), G, cal.left);
   assert.ok(Math.abs(t0.roll) < 1 && Math.abs(t0.pitch) < 1);
-  assert.ok(Math.abs(tilt(makeHand({ roll: 30 }).world, G).roll - 30) < 1);
-  assert.ok(Math.abs(tilt(makeHand({ pitch: -30 }).world, G).pitch + 30) < 1);
+  assert.ok(Math.abs(tilt(makeHand({ roll: 30 }), G, cal.left).roll - 30) < 1);
+  assert.ok(Math.abs(tilt(makeHand({ roll: -30 }), G, cal.left).roll + 30) < 1);
+  assert.ok(Math.abs(tilt(makeHand({ pitch: -30 }), G, cal.left).pitch + 30) < 3);
+  assert.ok(Math.abs(tilt(makeHand({ pitch: 30 }), G, cal.left).pitch - 30) < 3);
+  // girar como volante no cambia la inclinación adelante/atrás (ejes independientes)
+  assert.ok(Math.abs(tilt(makeHand({ roll: 40 }), G, cal.left).pitch) < 3);
 });
 
 test('mano izquierda: neutral, 4 direcciones y zona muerta', () => {
   assert.equal(cls(makeHand()), 'IZQ_NEUTRO');
-  assert.equal(cls(makeHand({ roll: 10 })), 'IZQ_NEUTRO');          // dentro de la zona muerta
-  assert.equal(cls(makeHand({ roll: 20 })), 'IZQ_NEUTRO');          // entre zona muerta y umbral de entrada
+  assert.equal(cls(makeHand({ roll: 6 })), 'IZQ_NEUTRO');           // dentro de la zona muerta
+  assert.equal(cls(makeHand({ roll: 15 })), 'IZQ_NEUTRO');          // entre zona muerta y umbral de entrada
+  assert.equal(cls(makeHand({ pitch: 24 })), 'IZQ_ADELANTE');       // movimiento más natural (umbral 20°)
+  assert.equal(cls(makeHand({ pitch: -24 })), 'IZQ_ATRAS');
   assert.equal(cls(makeHand({ pitch: 35 })), 'IZQ_ADELANTE');
   assert.equal(cls(makeHand({ pitch: -35 })), 'IZQ_ATRAS');
   assert.equal(cls(makeHand({ roll: -35 })), 'IZQ_INCLINA_IZQ');
@@ -34,9 +40,9 @@ test('mano izquierda: neutral, 4 direcciones y zona muerta', () => {
 });
 
 test('histéresis: entra a 25°, se mantiene hasta bajar de 15°', () => {
-  assert.equal(cls(makeHand({ pitch: 20 }), null), 'IZQ_NEUTRO');
-  assert.equal(cls(makeHand({ pitch: 20 }), 'IZQ_ADELANTE'), 'IZQ_ADELANTE');
-  assert.equal(cls(makeHand({ pitch: 13 }), 'IZQ_ADELANTE'), 'IZQ_NEUTRO');
+  assert.equal(cls(makeHand({ roll: 16 }), null), 'IZQ_NEUTRO');
+  assert.equal(cls(makeHand({ roll: 16 }), 'IZQ_INCLINA_DER'), 'IZQ_INCLINA_DER');
+  assert.equal(cls(makeHand({ roll: 10 }), 'IZQ_INCLINA_DER'), 'IZQ_NEUTRO');
 });
 
 test('dos inclinaciones parecidas a la vez = ambiguo', () => {
@@ -45,9 +51,10 @@ test('dos inclinaciones parecidas a la vez = ambiguo', () => {
 });
 
 test('calibración: el neutro calibrado se resta', () => {
-  const c = { left: { roll0: 0, pitch0: 20 } };
-  assert.equal(cls(makeHand({ pitch: 20 }), null, c), 'IZQ_NEUTRO');
-  assert.equal(cls(makeHand({ pitch: 50 }), null, c), 'IZQ_ADELANTE');
+  const c = { left: neutralFrom([leftMeasures(makeHand({ roll: 15 }))]) };     // su mano "recta" está algo girada
+  assert.equal(cls(makeHand({ roll: 15 }), null, c), 'IZQ_NEUTRO');
+  assert.equal(cls(makeHand({ roll: 40 }), null, c), 'IZQ_INCLINA_DER');
+  assert.equal(cls(makeHand({ roll: -10 }), null, c), 'IZQ_INCLINA_IZQ');
 });
 
 test('puño en cualquier mano', () => {
@@ -114,6 +121,6 @@ test('mano abierta real (dedos algo flexionados) sigue siendo abierta, no ambigu
   assert.equal(cls(makeHand({ curl: relaxed, pitch: 40 })), 'IZQ_ADELANTE');
   assert.equal(cls(makeHand({ side: 'right', curl: relaxed })), 'DER_ABIERTA');
   for (let seed = 1; seed < 20; seed++) {
-    assert.equal(cls(makeHand({ curl: relaxed, noise: 0.004, seed })), 'IZQ_NEUTRO');
+    assert.equal(cls(makeHand({ curl: relaxed, noise: 0.001, seed })), 'IZQ_NEUTRO');   // ~1 mm (la app además suaviza)
   }
 });

@@ -94,14 +94,53 @@ export function handShape(pts, img, cfg) {
   };
 }
 
-/** Inclinación del vector 0→9 desde el punto de vista de la persona. */
-export function tilt(pts, cfg) {
-  const v = sub(pts[9], pts[0]);
-  let roll = Math.atan2(-v.x, -v.y) * DEG;               // la imagen NO está espejada: x de cámara = derecha de la cámara
-  let pitch = Math.atan2(-v.z, Math.hypot(v.x, v.y)) * DEG;
+/**
+ * Medidas CRUDAS de la mano izquierda (sin calibrar):
+ *  - roll:  ángulo del vector 0→9 en la IMAGEN (giro tipo volante). Positivo = hacia la derecha de la persona.
+ *  - ratio: largo 0→9 / ancho de palma 5→17, ambos en la imagen. Al inclinar la mano hacia la cámara o hacia atrás
+ *           el 0→9 se ve más corto (escorzo) y el ancho casi no cambia: ratio/ratio0 = cos(inclinación).
+ *           Girar como volante no cambia ninguno de los dos, por eso los ejes no se mezclan.
+ *  - depth: profundidad relativa de 9 respecto a 0 (negativo = dedos hacia la cámara). Solo se usa su SIGNO
+ *           respecto al neutro, porque la profundidad estimada es ruidosa en magnitud.
+ */
+export function leftMeasures(hand) {
+  const k = hand.aspect || 1;
+  const L = hand.landmarks;
+  const P = (i) => ({ x: L[i].x * k, y: L[i].y, z: (L[i].z ?? 0) * k });
+  const v = sub(P(9), P(0));
+  const len2d = Math.hypot(v.x, v.y);
+  const width2d = Math.hypot((L[5].x - L[17].x) * k, L[5].y - L[17].y) || 1e-6;
+  const roll = Math.atan2(-v.x, -v.y) * DEG;              // la imagen NO está espejada
+  let depth = v.z / (norm(v) || 1e-6);
+  if (Array.isArray(hand.world) && hand.world.length === 21) {
+    const w = sub(hand.world[9], hand.world[0]);
+    depth = (depth + w.z / (norm(w) || 1e-6)) / 2;        // promedio de las dos estimaciones de profundidad
+  }
+  return { roll, ratio: len2d / width2d, depth };
+}
+
+/** Neutro calibrado a partir de varias medidas con la mano izquierda abierta y recta. */
+export function neutralFrom(samples) {
+  const avg = (k) => samples.reduce((s, x) => s + x[k], 0) / (samples.length || 1);
+  // ratio: percentil alto (la mano recta es la que se ve más larga; descarta fotogramas inclinados)
+  const ratios = samples.map((x) => x.ratio).sort((a, b) => a - b);
+  const ratio0 = ratios[Math.floor((ratios.length - 1) * 0.8)] ?? 1.25;
+  return { roll0: avg('roll'), ratio0, depth0: avg('depth') };
+}
+
+export const DEFAULT_NEUTRAL = Object.freeze({ roll0: 0, ratio0: 1.25, depth0: 0 });
+
+/** Inclinación respecto al neutro: roll (volante) y pitch (adelante + / atrás −), en grados. */
+export function tilt(hand, cfg, cal = DEFAULT_NEUTRAL) {
+  const m = leftMeasures(hand);
+  let roll = m.roll - (cal.roll0 ?? 0);
+  if (roll > 180) roll -= 360;
+  if (roll < -180) roll += 360;
+  const mag = Math.acos(Math.max(0, Math.min(1, m.ratio / (cal.ratio0 || DEFAULT_NEUTRAL.ratio0)))) * DEG;
+  let pitch = (m.depth - (cal.depth0 ?? 0) <= 0 ? 1 : -1) * mag;       // dedos hacia la cámara = adelante
   if (cfg.INVERT_ROLL) roll = -roll;
   if (cfg.INVERT_PITCH) pitch = -pitch;
-  return { roll, pitch };
+  return { roll, pitch, ratio: m.ratio };
 }
 
 const clamp01 = (n) => Math.max(0, Math.min(1, n));
@@ -110,7 +149,7 @@ const result = (side, gesture, score, metrics) => ({ side, gesture, kind: GESTUR
 /**
  * @param {{side:'left'|'right', landmarks:Array, world?:Array, aspect?:number}} hand  lateralidad ya corregida
  * @param {object} cfg        CONFIG.GESTURE (umbrales)
- * @param {object} calib      { left: { roll0, pitch0 } }  neutro calibrado (grados)
+ * @param {object} calib      { left: { roll0, ratio0, depth0 } }  neutro calibrado (neutralFrom)
  * @param {string|null} prev  gesto anterior de esa mano (histéresis)
  * @returns {{side, gesture, kind, score, metrics}}  score = puntuación HEURÍSTICA (no es la confianza del modelo)
  */
@@ -127,15 +166,15 @@ export function classifyHand(hand, cfg, calib = {}, prev = null) {
   if (fold === 4 && !s.thumbOut) return result(hand.side, 'PUNO', 1, base);
 
   return hand.side === 'left'
-    ? classifyLeft(hand.side, pts, s, ext, cfg, calib.left || { roll0: 0, pitch0: 0 }, prev, base)
+    ? classifyLeft(hand, s, ext, cfg, calib.left || DEFAULT_NEUTRAL, prev, base)
     : classifyRight(hand.side, s, ext, fold, cfg, prev, base);
 }
 
-function classifyLeft(side, pts, s, ext, cfg, cal, prev, base) {
+function classifyLeft(hand, s, ext, cfg, cal, prev, base) {
+  const side = hand.side;
   if (ext < 3) return result(side, 'AMBIGUO', 0.2, { ...base, motivo: 'mano izquierda no está abierta' });
-  const t = tilt(pts, cfg);
-  let roll = t.roll - (cal.roll0 || 0);
-  let pitch = t.pitch - (cal.pitch0 || 0);
+  const t = tilt(hand, cfg, cal);
+  let { roll, pitch } = t;
   if (Math.abs(roll) < cfg.TILT_DEADZONE_DEG) roll = 0;          // zona muerta
   if (Math.abs(pitch) < cfg.TILT_DEADZONE_DEG) pitch = 0;
   const m = { ...base, roll: Math.round(roll), pitch: Math.round(pitch) };
