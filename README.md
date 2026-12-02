@@ -96,7 +96,7 @@ Mano **izquierda** = desplazamiento por **inclinación** del vector muñeca(0) �
 | Der. | L (pinza abierta) | índice + pulgar afuera, 4–8 / 0–9 ≥ 0.85 | `ABRIR_PALA` |
 | Der. | OK (pinza cerrada) 👌 | 4–8 / 0–9 < 0.28 y medio/anular/meñique extendidos | `CERRAR_PALA` |
 | Der. | Pulgar arriba 👍 (0.6 s, un disparo) | puño con pulgar afuera apuntando arriba | `ENCENDER` |
-| Der. | Tres dedos (0.6 s, un disparo) | índice + medio + anular; meñique ≥ 25° más doblado que el anular | `LUCES` |
+| Der. | Tres dedos o 🤟 (0.6 s, un disparo) | índice + medio + anular (meñique ≥ 25° más doblado), o índice + meñique con medio y anular doblados | `LUCES` |
 | Der. | Pulgar + meñique 🤙 (0.6 s, un disparo) | meñique extendido y pulgar afuera | `BOCINA` |
 | Der. | Abierta | 4 dedos extendidos | neutral |
 | Ambas | **Ambos puños** ✊✊ | 4 dedos doblados en las dos manos | `DETENER` **inmediato** |
@@ -146,7 +146,7 @@ El backend ya autoriza `http://localhost:5500` y `http://127.0.0.1:5500` en CORS
 ## Pruebas
 
 ```bash
-npm test                                     # 40 pruebas: geometría con landmarks sintéticos + controlador
+npm test                                     # 41 pruebas: geometría con landmarks sintéticos + controlador
 CV_API=https://appt1.deguel.site CV_USER=admin CV_PASS='…' npm run test:e2e
 ```
 `test:e2e` recorre **todos los gestos** con manos sintéticas → motor → controlador → **REST real**, y verifica cada orden con un

@@ -30,7 +30,7 @@ export const LEGEND = Object.freeze([
   { side: 'right', gesture: 'DER_L', emo: '🫳', name: 'Pinza abierta (L)', how: 'pulgar e índice separados' },
   { side: 'right', gesture: 'DER_PINZA', emo: '👌', name: 'Pinza cerrada (OK)', how: 'pulgar toca el índice; 3 dedos extendidos' },
   { side: 'right', gesture: 'DER_PULGAR_ARRIBA', emo: '👍', name: 'Pulgar arriba', how: 'sostener 0.6 s · alterna' },
-  { side: 'right', gesture: 'DER_TRES', emo: '🤟', name: 'Tres dedos', how: 'índice, medio y anular · alterna' },
+  { side: 'right', gesture: 'DER_TRES', emo: '🤟', name: 'Tres dedos o 🤟', how: 'índice+medio+anular, o índice+meñique (con pulgar) · 0.6 s · alterna' },
   { side: 'right', gesture: 'DER_SHAKA', emo: '🤙', name: 'Pulgar + meñique', how: 'sostener 0.6 s · alterna' },
   { side: 'both', gesture: 'AMBOS_PUNOS', emo: '✊✊', name: 'Ambos puños', how: 'inmediato, sin filtro' }
 ]);

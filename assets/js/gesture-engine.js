@@ -239,6 +239,10 @@ function classifyRight(side, s, ext, fold, cfg, prev, base) {
   const ringUp = f.ring === true || (f.ring === null && A.ring >= cfg.FINGER_FOLDED_DEG + 15);
   const pinkyDown = f.pinky === false || (f.pinky === null && A.pinky <= A.ring - cfg.THREE_GAP_DEG);
   if (f.index === true && f.middle === true && ringUp && pinkyDown) return result(side, 'DER_TRES', 0.9, base);
+  // Variante 🤟 (índice + meñique, con o sin pulgar; medio y anular doblados): también es LUCES
+  if (f.index === true && f.pinky === true && f.middle !== true && f.ring !== true && (f.middle === false || f.ring === false)) {
+    return result(side, 'DER_TRES', 0.85, base);
+  }
   if (is(false, false, false, true) && s.thumbOut) return result(side, 'DER_SHAKA', 0.9, base);
   return result(side, 'AMBIGUO', 0.2, { ...base, motivo: 'combinación de dedos no reconocida' });
 }

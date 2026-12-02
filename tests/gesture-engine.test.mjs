@@ -150,3 +150,11 @@ test('tres dedos realista: anular algo doblado y meñique a medias sigue siendo 
   assert.equal(cls(R({})), 'DER_ABIERTA');
   assert.equal(cls(R({ pinky: 8 })), 'DER_ABIERTA');
 });
+
+test('🤟 (índice + meñique, con o sin pulgar) también es LUCES y no se confunde con L ni con pulgar+meñique', () => {
+  const R = (thumb, curl) => makeHand({ side: 'right', thumb, curl });
+  assert.equal(cls(R('out', { middle: 95, ring: 95 })), 'DER_TRES');
+  assert.equal(cls(R('in', { middle: 95, ring: 95 })), 'DER_TRES');
+  assert.equal(cls(R('out', { middle: 95, ring: 95, pinky: 95 })), 'DER_L');
+  assert.equal(cls(R('out', { index: 95, middle: 95, ring: 95 })), 'DER_SHAKA');
+});
