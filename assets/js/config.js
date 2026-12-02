@@ -74,7 +74,11 @@ export const CONFIG = Object.freeze({
     TILT_ENTER_DEG: 20,          // inclinación para activar un desplazamiento
     TILT_EXIT_DEG: 12,           // histéresis: por debajo de esto se vuelve a neutral
     TILT_DEADZONE_DEG: 8,        // zona muerta alrededor del neutro calibrado
-    TILT_MARGIN_DEG: 8,          // si dos ejes compiten con menos diferencia -> ambiguo
+    ROLL_ENTER_DEG: 15,          // giro tipo volante (GIRAR_IZQUIERDA / GIRAR_DERECHA): más sensible
+    ROLL_EXIT_DEG: 8,
+    ROLL_DEADZONE_DEG: 6,
+    ROLL_PRIORITY: 1.3,          // si giro y adelante/atrás compiten, el giro pesa un 30 % más
+    TILT_MARGIN_RATIO: 0.15,     // si ambos ejes superan su umbral casi por igual -> ambiguo
     INVERT_ROLL: false,
     INVERT_PITCH: false,
     FINGER_EXTENDED_DEG: 140,    // ángulo en la PIP para dedo extendido (la calibración lo ajusta a tu mano)

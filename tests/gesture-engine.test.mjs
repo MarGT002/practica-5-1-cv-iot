@@ -39,15 +39,32 @@ test('mano izquierda: neutral, 4 direcciones y zona muerta', () => {
   assert.equal(cls(makeHand({ roll: 35 })), 'IZQ_INCLINA_DER');
 });
 
-test('histéresis: entra a 25°, se mantiene hasta bajar de 15°', () => {
-  assert.equal(cls(makeHand({ roll: 16 }), null), 'IZQ_NEUTRO');
-  assert.equal(cls(makeHand({ roll: 16 }), 'IZQ_INCLINA_DER'), 'IZQ_INCLINA_DER');
-  assert.equal(cls(makeHand({ roll: 10 }), 'IZQ_INCLINA_DER'), 'IZQ_NEUTRO');
+test('histéresis: el giro entra a 15° y se mantiene hasta bajar de 8°; adelante entra a 20°', () => {
+  assert.equal(cls(makeHand({ roll: 12 }), null), 'IZQ_NEUTRO');
+  assert.equal(cls(makeHand({ roll: 16 }), null), 'IZQ_INCLINA_DER');
+  assert.equal(cls(makeHand({ roll: -16 }), null), 'IZQ_INCLINA_IZQ');
+  assert.equal(cls(makeHand({ roll: 10 }), 'IZQ_INCLINA_DER'), 'IZQ_INCLINA_DER');
+  assert.equal(cls(makeHand({ roll: 6 }), 'IZQ_INCLINA_DER'), 'IZQ_NEUTRO');
+  assert.equal(cls(makeHand({ pitch: 17 }), null), 'IZQ_NEUTRO');
+  assert.equal(cls(makeHand({ pitch: 17 }), 'IZQ_ADELANTE'), 'IZQ_ADELANTE');
 });
 
-test('dos inclinaciones parecidas a la vez = ambiguo', () => {
-  assert.equal(cls(makeHand({ roll: 32, pitch: 33 })), 'AMBIGUO');
-  assert.equal(cls(makeHand({ roll: 45, pitch: 26 })), 'IZQ_INCLINA_DER');
+test('dos inclinaciones: el giro tiene ventaja; casi iguales = ambiguo', () => {
+  assert.equal(cls(makeHand({ roll: 16, pitch: 27 })), 'AMBIGUO');
+  assert.equal(cls(makeHand({ roll: 20, pitch: 26 })), 'IZQ_INCLINA_DER');      // girar acortando un poco la palma
+  assert.equal(cls(makeHand({ roll: -20, pitch: -26 })), 'IZQ_INCLINA_IZQ');
+  assert.equal(cls(makeHand({ roll: 14, pitch: 30 })), 'IZQ_ADELANTE');
+});
+
+test('giro a ambos lados es simétrico', () => {
+  for (const r of [16, 25, 35, 50]) {
+    assert.equal(cls(makeHand({ roll: r })), 'IZQ_INCLINA_DER');
+    assert.equal(cls(makeHand({ roll: -r })), 'IZQ_INCLINA_IZQ');
+  }
+});
+
+test('mano izquierda girada con un dedo indeciso sigue contando como abierta', () => {
+  assert.equal(cls(makeHand({ roll: -30, curl: { pinky: 40 } })), 'IZQ_INCLINA_IZQ');
 });
 
 test('calibración: el neutro calibrado se resta', () => {

@@ -86,11 +86,11 @@ Mano **izquierda** = desplazamiento por **inclinación** del vector muñeca(0) �
 
 | Mano | Gesto | Geometría | Comando |
 |---|---|---|---|
-| Izq. | Abierta inclinada hacia la cámara | pitch ≥ +25° | `AVANZAR` |
-| Izq. | Abierta inclinada hacia atrás | pitch ≤ −25° | `RETROCEDER` |
-| Izq. | Abierta inclinada a tu izquierda | roll ≤ −25° | `GIRAR_IZQUIERDA` |
-| Izq. | Abierta inclinada a tu derecha | roll ≥ +25° | `GIRAR_DERECHA` |
-| Izq. | Abierta recta | \|roll\|, \|pitch\| < 25° | neutral → `DETENER` si había movimiento |
+| Izq. | Abierta inclinada hacia la cámara | pitch ≥ +20° (escorzo de la palma) | `AVANZAR` |
+| Izq. | Abierta inclinada hacia atrás | pitch ≤ −20° | `RETROCEDER` |
+| Izq. | Abierta inclinada a tu izquierda | roll ≤ −15° (como volante) | `GIRAR_IZQUIERDA` |
+| Izq. | Abierta inclinada a tu derecha | roll ≥ +15° | `GIRAR_DERECHA` |
+| Izq. | Abierta recta | \|roll\| < 15° y \|pitch\| < 20° | neutral → `DETENER` si había movimiento |
 | Der. | Índice arriba ☝️ | índice extendido, resto doblado, pulgar adentro | `SUBIR_BRAZO` |
 | Der. | V ✌️ | índice + medio extendidos | `BAJAR_BRAZO` |
 | Der. | L (pinza abierta) | índice + pulgar afuera, 4–8 / 0–9 ≥ 0.85 | `ABRIR_PALA` |
@@ -105,10 +105,11 @@ Umbrales ajustables en `config.js → GESTURE` y `CONTROL`:
 
 | Parámetro | Inicial | Para qué |
 |---|---|---|
-| `TILT_ENTER_DEG` / `TILT_EXIT_DEG` | 25° / 15° | histéresis de la inclinación |
-| `TILT_DEADZONE_DEG` | 12° | zona muerta alrededor del neutro calibrado |
-| `TILT_MARGIN_DEG` | 8° | si roll y pitch compiten con menos diferencia → ambiguo |
-| `FINGER_EXTENDED_DEG` / `FINGER_FOLDED_DEG` | 155° / 120° | ángulo MCP–PIP–punta |
+| `TILT_ENTER_DEG` / `TILT_EXIT_DEG` | 20° / 12° | adelante/atrás con histéresis |
+| `TILT_DEADZONE_DEG` | 8° | zona muerta alrededor del neutro calibrado |
+| `ROLL_ENTER_DEG` / `ROLL_EXIT_DEG` / `ROLL_DEADZONE_DEG` | 15° / 8° / 6° | giro tipo volante (más sensible que adelante/atrás) |
+| `ROLL_PRIORITY` / `TILT_MARGIN_RATIO` | 1.3 / 0.15 | si ambos ejes se activan gana el giro; casi iguales → ambiguo |
+| `FINGER_EXTENDED_DEG` / `FINGER_FOLDED_DEG` | 140° / 110° (la calibración ajusta el primero) | ángulo MCP–PIP–punta |
 | `PINCH_CLOSE_RATIO` / `PINCH_OPEN_RATIO` | 0.28 / 0.38 | histéresis de la pinza (4–8 ÷ 0–9) |
 | `STABLE_MS` / `TOGGLE_STABLE_MS` | 250 / 600 ms | filtro temporal |
 | `LOST_MS` | 200 ms | pérdida o ambigüedad con movimiento activo → DETENER |
@@ -145,7 +146,7 @@ El backend ya autoriza `http://localhost:5500` y `http://127.0.0.1:5500` en CORS
 ## Pruebas
 
 ```bash
-npm test                                     # 37 pruebas: geometría con landmarks sintéticos + controlador
+npm test                                     # 39 pruebas: geometría con landmarks sintéticos + controlador
 CV_API=https://appt1.deguel.site CV_USER=admin CV_PASS='…' npm run test:e2e
 ```
 `test:e2e` recorre **todos los gestos** con manos sintéticas → motor → controlador → **REST real**, y verifica cada orden con un

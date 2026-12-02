@@ -172,32 +172,46 @@ export function classifyHand(hand, cfg, calib = {}, prev = null) {
 
 function classifyLeft(hand, s, ext, cfg, cal, prev, base) {
   const side = hand.side;
-  if (ext < 3) return result(side, 'AMBIGUO', 0.2, { ...base, motivo: 'mano izquierda no está abierta' });
+  // Al inclinar la mano algunos dedos quedan "indecisos": basta con que no haya más de uno claramente doblado
+  const folded = ['index', 'middle', 'ring', 'pinky'].filter((k) => s.fingers[k] === false).length;
+  if (folded > 1) return result(side, 'AMBIGUO', 0.2, { ...base, motivo: 'mano izquierda no está abierta' });
   const t = tilt(hand, cfg, cal);
   let { roll, pitch } = t;
-  if (Math.abs(roll) < cfg.TILT_DEADZONE_DEG) roll = 0;          // zona muerta
-  if (Math.abs(pitch) < cfg.TILT_DEADZONE_DEG) pitch = 0;
+  // Umbrales por eje: el giro (volante) usa ángulos más pequeños que adelante/atrás
+  const T = {
+    roll: { dead: cfg.ROLL_DEADZONE_DEG, enter: cfg.ROLL_ENTER_DEG, exit: cfg.ROLL_EXIT_DEG },
+    pitch: { dead: cfg.TILT_DEADZONE_DEG, enter: cfg.TILT_ENTER_DEG, exit: cfg.TILT_EXIT_DEG }
+  };
+  if (Math.abs(roll) < T.roll.dead) roll = 0;                 // zona muerta
+  if (Math.abs(pitch) < T.pitch.dead) pitch = 0;
   const m = { ...base, roll: Math.round(roll), pitch: Math.round(pitch) };
 
   const axisOf = (g) => (g === 'IZQ_ADELANTE' || g === 'IZQ_ATRAS' ? 'pitch' : g === 'IZQ_INCLINA_IZQ' || g === 'IZQ_INCLINA_DER' ? 'roll' : null);
   const gestureFor = (axis, v) => (axis === 'pitch' ? (v > 0 ? 'IZQ_ADELANTE' : 'IZQ_ATRAS') : (v > 0 ? 'IZQ_INCLINA_DER' : 'IZQ_INCLINA_IZQ'));
+  const val = { roll, pitch };
   const prevAxis = axisOf(prev);
-  const thr = (axis) => (axis === prevAxis ? cfg.TILT_EXIT_DEG : cfg.TILT_ENTER_DEG);    // histéresis
+  const thr = (axis) => (axis === prevAxis ? T[axis].exit : T[axis].enter);           // histéresis
   const over = { roll: Math.abs(roll) >= thr('roll'), pitch: Math.abs(pitch) >= thr('pitch') };
+  const score = (axis) => clamp01((Math.abs(val[axis]) - T[axis].dead) / (T[axis].enter - T[axis].dead));
 
-  // Mantener el eje activo mientras siga por encima del umbral de salida (evita parpadeo)
+  // Mantener el eje activo mientras siga por encima de su umbral de salida (evita parpadeo)
   if (prevAxis && over[prevAxis]) {
-    const v = prevAxis === 'roll' ? roll : pitch;
-    const g = gestureFor(prevAxis, v);
-    if (g === prev) return result(side, g, clamp01((Math.abs(v) - cfg.TILT_DEADZONE_DEG) / (cfg.TILT_ENTER_DEG - cfg.TILT_DEADZONE_DEG)), m);
+    const g = gestureFor(prevAxis, val[prevAxis]);
+    if (g === prev) return result(side, g, score(prevAxis), m);
   }
-  if (!over.roll && !over.pitch) return result(side, 'IZQ_NEUTRO', 1 - clamp01(Math.max(Math.abs(roll), Math.abs(pitch)) / cfg.TILT_ENTER_DEG), m);
-  if (over.roll && over.pitch && Math.abs(Math.abs(roll) - Math.abs(pitch)) < cfg.TILT_MARGIN_DEG) {
-    return result(side, 'AMBIGUO', 0.3, { ...m, motivo: 'dos inclinaciones a la vez' });
+  if (!over.roll && !over.pitch) {
+    return result(side, 'IZQ_NEUTRO', 1 - Math.max(Math.abs(roll) / T.roll.enter, Math.abs(pitch) / T.pitch.enter, 0), m);
   }
-  const axis = Math.abs(roll) >= Math.abs(pitch) ? 'roll' : 'pitch';
-  const v = axis === 'roll' ? roll : pitch;
-  return result(side, gestureFor(axis, v), clamp01((Math.abs(v) - cfg.TILT_DEADZONE_DEG) / (cfg.TILT_ENTER_DEG - cfg.TILT_DEADZONE_DEG)), m);
+  let axis = over.roll ? 'roll' : 'pitch';
+  if (over.roll && over.pitch) {
+    // Ambos ejes activos: se compara cuánto supera cada uno su propio umbral. El giro tiene ventaja porque al girar
+    // la mano casi siempre se acorta un poco la palma (falso adelante/atrás), y no al revés.
+    const r = (Math.abs(roll) / T.roll.enter) * cfg.ROLL_PRIORITY;
+    const p = Math.abs(pitch) / T.pitch.enter;
+    if (Math.abs(r - p) < cfg.TILT_MARGIN_RATIO) return result(side, 'AMBIGUO', 0.3, { ...m, motivo: 'dos inclinaciones a la vez' });
+    axis = r > p ? 'roll' : 'pitch';
+  }
+  return result(side, gestureFor(axis, val[axis]), score(axis), m);
 }
 
 function classifyRight(side, s, ext, fold, cfg, prev, base) {
