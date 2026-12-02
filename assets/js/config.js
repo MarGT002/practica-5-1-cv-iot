@@ -63,10 +63,10 @@ export const CONFIG = Object.freeze({
   CAMERA: Object.freeze({ WIDTH: 960, HEIGHT: 540, MIRROR: true }),
 
   /**
-   * MediaPipe etiqueta la lateralidad suponiendo imagen de selfie (espejada). Como se analiza el video SIN espejar,
-   * la etiqueta sale invertida respecto a la persona. La calibración comprueba y ajusta este valor.
+   * Lateralidad: si la etiqueta de MediaPipe sale al revés respecto a la persona, poner true.
+   * No hace falta editarlo: la calibración (paso 1, mano izquierda) lo detecta y lo guarda.
    */
-  HANDEDNESS_INVERTED: true,
+  HANDEDNESS_INVERTED: false,   // observado con cámara real: la etiqueta ya corresponde a la persona
 
   // Umbrales iniciales (ajustables y guardados por la calibración)
   GESTURE: Object.freeze({
@@ -76,9 +76,9 @@ export const CONFIG = Object.freeze({
     TILT_MARGIN_DEG: 8,          // si dos ejes compiten con menos diferencia -> ambiguo
     INVERT_ROLL: false,
     INVERT_PITCH: false,
-    FINGER_EXTENDED_DEG: 155,    // ángulo en la articulación PIP para considerar el dedo extendido
-    FINGER_FOLDED_DEG: 120,      // por debajo: dedo doblado (entre ambos: indeciso)
-    THUMB_EXTENDED_DEG: 145,
+    FINGER_EXTENDED_DEG: 140,    // ángulo en la PIP para dedo extendido (la calibración lo ajusta a tu mano)
+    FINGER_FOLDED_DEG: 110,      // por debajo: dedo doblado (entre ambos: indeciso)
+    THUMB_EXTENDED_DEG: 135,
     THUMB_OUT_RATIO: 0.65,       // dist(4, 9) / palma: pulgar "afuera" (separado de la palma)
     PINCH_CLOSE_RATIO: 0.28,     // dist(4, 8) / dist(0, 9)
     PINCH_OPEN_RATIO: 0.38,      // histéresis de la pinza

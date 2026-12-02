@@ -71,13 +71,17 @@ export function handShape(pts, img, cfg) {
   const fingers = {};
   const angles = {};
   for (const [name, [mcp, pip, tip]] of Object.entries(FINGERS)) {
-    const a = angleAt(pts[mcp], pts[pip], pts[tip]);
-    const farther = dist(pts[0], pts[tip]) > dist(pts[0], pts[pip]);
+    // Ángulo 3D (world) y 2D (imagen): el 3D es ruidoso en profundidad y el 2D se acorta si el dedo apunta
+    // a la cámara; un dedo se considera extendido si CUALQUIERA de los dos lo ve recto.
+    const a3 = angleAt(pts[mcp], pts[pip], pts[tip]);
+    const a2 = angleAt(img[mcp], img[pip], img[tip]);
+    const a = Math.max(a3, a2);
+    const farther = dist(pts[0], pts[tip]) > dist(pts[0], pts[pip]) * 1.05;
     angles[name] = Math.round(a);
     fingers[name] = a >= cfg.FINGER_EXTENDED_DEG && farther ? true
-      : (a <= cfg.FINGER_FOLDED_DEG || !farther) ? false : null;
+      : (a3 <= cfg.FINGER_FOLDED_DEG || !farther) ? false : null;      // doblado: solo con el ángulo 3D
   }
-  const thumbAngle = angleAt(pts[2], pts[3], pts[4]);
+  const thumbAngle = Math.max(angleAt(pts[2], pts[3], pts[4]), angleAt(img[2], img[3], img[4]));
   const thumbOut = thumbAngle >= cfg.THUMB_EXTENDED_DEG && dist(pts[4], pts[9]) / palm >= cfg.THUMB_OUT_RATIO;
   // "Pulgar arriba" en la IMAGEN (y crece hacia abajo): punta por encima de su MCP y dirección casi vertical
   const ti = sub(img[4], img[2]);

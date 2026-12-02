@@ -115,9 +115,9 @@ Umbrales ajustables en `config.js → GESTURE` y `CONTROL`:
 | `WATCHDOG_MS` | 500 ms | sin fotogramas con movimiento activo → DETENER |
 | `REPEAT_MS` | 0 (solo transición) | para el carrito físico, que mantiene cada orden ~1 s, usar 600 |
 
-**Calibración** (botón *Calibrar*): 1) solo mano izquierda abierta y recta 1.5 s → guarda el neutro (roll₀, pitch₀) y **comprueba la lateralidad**;
-2) solo mano derecha → confirma que es la otra mano. MediaPipe etiqueta la lateralidad suponiendo imagen de selfie; como el video se analiza
-sin espejar, la etiqueta sale invertida y la calibración lo verifica. La *vista espejo* solo cambia cómo se ve, no la lateralidad.
+**Calibración** (botón *Calibrar*): 1) solo mano izquierda abierta y recta 1.5 s → guarda el neutro (roll₀, pitch₀) y **comprueba la lateralidad**
+(si MediaPipe llama «derecha» a tu mano izquierda, la corrige); 2) solo mano derecha → confirma que es la otra mano. Con los ángulos medidos de tus
+dedos abiertos ajusta el umbral de «dedo extendido» a tu mano. La *vista espejo* solo cambia cómo se ve, no la lateralidad.
 La «heurística» que muestra la interfaz es una puntuación geométrica, **no** la confianza del modelo.
 
 ## Estados y seguridad
@@ -145,7 +145,7 @@ El backend ya autoriza `http://localhost:5500` y `http://127.0.0.1:5500` en CORS
 ## Pruebas
 
 ```bash
-npm test                                     # 36 pruebas: geometría con landmarks sintéticos + controlador
+npm test                                     # 37 pruebas: geometría con landmarks sintéticos + controlador
 CV_API=https://appt1.deguel.site CV_USER=admin CV_PASS='…' npm run test:e2e
 ```
 `test:e2e` recorre **todos los gestos** con manos sintéticas → motor → controlador → **REST real**, y verifica cada orden con un

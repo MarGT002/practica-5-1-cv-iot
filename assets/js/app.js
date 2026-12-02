@@ -13,7 +13,7 @@ import * as ui from './ui.js';
  * Cada módulo se puede probar por separado; aquí no hay reglas de gestos ni contratos.
  */
 const $ = (id) => document.getElementById(id);
-const CAL_KEY = 'cv51.calibracion';
+const CAL_KEY = 'cv51.calibracion.v2';     // v2: lateralidad directa por defecto y umbral de dedos calibrado
 
 // ---------------------------------------------------------------- estado de la página
 const api = new ApiClient();
@@ -150,7 +150,7 @@ function onFrame({ hands, t, fps }) {
     const side = realSide(h.label, calib.inverted);
     if (!side) continue;
     const hand = { side, landmarks: h.landmarks, world: h.world, aspect };
-    let g = classifyHand(hand, CONFIG.GESTURE, calib, prevGesture[side]);
+    let g = classifyHand(hand, gestureCfg(), calib, prevGesture[side]);
     if (seen.has(side)) g = { ...g, gesture: 'AMBIGUO', kind: 'ambiguous', metrics: { motivo: 'dos manos con la misma lateralidad' } };
     seen.add(side);
     classified.push({ ...g, landmarks: h.landmarks, world: h.world, label: h.label, labelScore: h.labelScore, aspect });
@@ -228,8 +228,10 @@ function feedCalibration(hands, t) {
   const h = hands[0];
   const pts = isoPoints(h);
   const img = h.landmarks.map((p) => ({ x: p.x * h.aspect, y: p.y, z: 0 }));
-  const open = Object.values(handShape(pts, img, CONFIG.GESTURE).fingers).filter((f) => f === true).length >= 3;
-  if (!open) { c.since = null; c.samples = []; paintCalibration('Abre la mano (dedos extendidos).'); return; }
+  const angles = Object.values(handShape(pts, img, CONFIG.GESTURE).angles);
+  const open = Math.min(...angles) >= 105 && avg(angles) >= 125;      // mano abierta, aunque no perfectamente recta
+  if (!open) { c.since = null; c.samples = []; paintCalibration('Abre la mano y separa un poco los dedos.'); return; }
+  (c.angles ??= []).push(Math.min(...angles));
   if (c.step === 2 && h.label === c.label1) { c.since = null; c.samples = []; paintCalibration('Esa parece la misma mano. Muestra la DERECHA.'); return; }
   c.since ??= t;
   c.samples.push(tilt(pts, CONFIG.GESTURE));
@@ -246,16 +248,23 @@ function feedCalibration(hands, t) {
     return;
   }
   const inverted = c.label1 === 'Right';        // MediaPipe llamó "Right" a tu mano izquierda -> imagen sin espejo
-  calib = { inverted, left: { roll0: Math.round(c.roll0), pitch0: Math.round(c.pitch0) }, at: new Date().toISOString() };
+  // Ángulo de "dedo extendido" adaptado a la mano de la persona: un poco por debajo del mínimo medido con la mano abierta
+  const fingerExt = Math.round(Math.max(120, Math.min(160, avg(c.angles) - 12)));
+  calib = { inverted, left: { roll0: Math.round(c.roll0), pitch0: Math.round(c.pitch0) }, fingerExt, at: new Date().toISOString() };
   try { localStorage.setItem(CAL_KEY, JSON.stringify(calib)); } catch { /* */ }
   calibration = null;
   $('calib').hidden = true;
-  const msg = `Calibrado: neutro roll ${calib.left.roll0}°, pitch ${calib.left.pitch0}° · lateralidad ${inverted ? 'invertida (normal sin espejo)' : 'directa'}`;
+  const msg = `Calibrado: neutro roll ${calib.left.roll0}°, pitch ${calib.left.pitch0}° · dedo extendido ≥ ${fingerExt}° · lateralidad ${inverted ? 'invertida' : 'directa'}`;
   ui.log('ok', msg);
   ui.toast('Calibración guardada', 'ok');
 }
 
 const avg = (a) => a.reduce((s, x) => s + x, 0) / (a.length || 1);
+
+/** Umbrales efectivos: los de config.js con el ángulo de dedo extendido medido en la calibración. */
+function gestureCfg() {
+  return calib.fingerExt ? { ...CONFIG.GESTURE, FINGER_EXTENDED_DEG: calib.fingerExt } : CONFIG.GESTURE;
+}
 
 function loadCalib() {
   try {

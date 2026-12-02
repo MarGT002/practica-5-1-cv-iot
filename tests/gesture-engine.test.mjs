@@ -107,3 +107,13 @@ test('mano invertida (palma hacia abajo, roll 180) no se toma como avanzar', () 
   assert.notEqual(g, 'IZQ_ADELANTE');
   assert.notEqual(g, 'IZQ_ATRAS');
 });
+
+test('mano abierta real (dedos algo flexionados) sigue siendo abierta, no ambigua', () => {
+  const relaxed = { index: 15, middle: 15, ring: 18, pinky: 20 };      // ~140-150° entre MCP-PIP-punta
+  assert.equal(cls(makeHand({ curl: relaxed })), 'IZQ_NEUTRO');
+  assert.equal(cls(makeHand({ curl: relaxed, pitch: 40 })), 'IZQ_ADELANTE');
+  assert.equal(cls(makeHand({ side: 'right', curl: relaxed })), 'DER_ABIERTA');
+  for (let seed = 1; seed < 20; seed++) {
+    assert.equal(cls(makeHand({ curl: relaxed, noise: 0.004, seed })), 'IZQ_NEUTRO');
+  }
+});
