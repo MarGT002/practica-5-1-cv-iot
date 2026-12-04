@@ -76,6 +76,7 @@ Sin frameworks, sin compilación: HTML5 + CSS3 + JavaScript ES6+ con módulos na
 
 Catálogo real (unidad de exhibición): `AVANZAR 1 · RETROCEDER 2 · GIRAR_IZQUIERDA 3 · GIRAR_DERECHA 4 · SUBIR_BRAZO 5 · BAJAR_BRAZO 6 · ABRIR_PALA 7 · CERRAR_PALA 8 · DETENER 9 · ENCENDER 10 · LUCES 11 · BOCINA 12 · DEMO 13`
 (los `id_comando` se leen de la API; no se escriben en el código). `DEMO` no se mapea a ningún gesto.
+Los códigos 7 y 8 se llaman `ABRIR_PALA` y `CERRAR_PALA` en el catálogo, pero el firmware del ESP8266 los conecta a la **rotación de la cabina** (teclas Q y E del control remoto).
 
 **Limitación documentada:** el evento `movimiento` no trae un identificador de solicitud; la correspondencia HTTP↔WSS se hace por
 **vehículo + comando + origen `WEB_VISION` + hora**. Un evento confirma que la API registró y publicó la orden, **no** que el vehículo se movió.
@@ -93,8 +94,8 @@ Mano **izquierda** = desplazamiento por **inclinación** del vector muñeca(0) �
 | Izq. | Abierta recta | \|roll\| < 15° y \|pitch\| < 20° | neutral → `DETENER` si había movimiento |
 | Der. | Índice arriba ☝️ | índice extendido, resto doblado, pulgar adentro | `SUBIR_BRAZO` |
 | Der. | V ✌️ | índice + medio extendidos | `BAJAR_BRAZO` |
-| Der. | L (pinza abierta) | índice + pulgar afuera, 4–8 / 0–9 ≥ 0.85 | `ABRIR_PALA` |
-| Der. | OK (pinza cerrada) 👌 | 4–8 / 0–9 < 0.28 y medio/anular/meñique extendidos | `CERRAR_PALA` |
+| Der. | L (pinza abierta) | índice + pulgar afuera, 4–8 / 0–9 ≥ 0.85 | `ABRIR_PALA` (gira la cabina a la izquierda) |
+| Der. | OK (pinza cerrada) 👌 | 4–8 / 0–9 < 0.28 y medio/anular/meñique extendidos | `CERRAR_PALA` (gira la cabina a la derecha) |
 | Der. | Pulgar arriba 👍 (0.6 s, un disparo) | puño con pulgar afuera apuntando arriba | `ENCENDER` |
 | Der. | Tres dedos o 🤟 (0.6 s, un disparo) | índice + medio + anular (meñique ≥ 25° más doblado), o índice + meñique con medio y anular doblados | `LUCES` |
 | Der. | Pulgar + meñique 🤙 (0.6 s, un disparo) | meñique extendido y pulgar afuera | `BOCINA` |

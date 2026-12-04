@@ -2,7 +2,10 @@
 
 La página es estática (HTML, CSS y JS), así que la sirve el mismo Caddy que ya publica la API, en la subcarpeta `/cv/`.
 
-**Forma rápida (recomendada):** en la EC2 ejecuta
+**Ahora todo el proyecto se publica junto** (CONTROL en `/control/`, esta página en `/cv/` y la 5.2 en `/sensores/`) con
+`bash ~/excavadora-control-frontend/deploy/publicar-sitio.sh` del repositorio de CONTROL. El script de abajo sigue sirviendo solo para `/cv/`.
+
+**Forma rápida (solo /cv/):** en la EC2 ejecuta
 
 ```bash
 cd ~ && git clone https://github.com/MarGT002/practica-5-1-cv-iot.git    # la primera vez (después: git -C ~/practica-5-1-cv-iot pull)
