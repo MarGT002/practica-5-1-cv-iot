@@ -74,90 +74,93 @@
   <main id="main" class="app-main" tabindex="-1">
     <div class="view app-grid">
 
-      <!-- Izquierda: cámara -->
-      <section class="panel viz" aria-label="Cámara y manos detectadas">
-        <div class="panel-head">
-          <h2 class="panel-title"><i class="bi bi-camera-video" aria-hidden="true"></i> Cámara</h2>
-          <span class="mode-badge" id="mode-badge" data-state="DESARMADO" aria-live="polite">DESARMADO</span>
-        </div>
-        <div class="stage" id="stage" data-mirror="true">
-          <video id="video" playsinline muted aria-label="Vista de la cámara (solo local, no se transmite)"></video>
-          <canvas id="overlay" aria-hidden="true"></canvas>
-          <div class="stage-empty" id="stage-empty">
-            <i class="bi bi-camera-video-off" aria-hidden="true"></i>
-            <p><strong>Cámara apagada.</strong> El video se procesa solo en este navegador: no se graba ni se envía a la nube.</p>
+      <!-- Columna principal: cámara, mandos y lecturas -->
+      <section class="stage-col" aria-label="Cámara y control por gestos">
+        <section class="panel viz" aria-label="Cámara y manos detectadas">
+          <div class="panel-head">
+            <h2 class="panel-title"><i class="bi bi-camera-video" aria-hidden="true"></i> Cámara</h2>
+            <span class="mode-badge" id="mode-badge" data-state="DESARMADO" aria-live="polite">DESARMADO</span>
           </div>
-          <div class="fps" id="fps" aria-hidden="true"></div>
-          <div class="calib" id="calib" hidden role="dialog" aria-modal="false" aria-labelledby="calib-title">
-            <p class="calib-step" id="calib-step">Paso 1 de 2</p>
-            <h2 id="calib-title">Calibración</h2>
-            <p id="calib-text">—</p>
-            <div class="calib-bar" aria-hidden="true"><span id="calib-progress"></span></div>
-            <button type="button" class="btn-ghost" id="calib-cancel">Cancelar</button>
+          <div class="stage" id="stage" data-mirror="true">
+            <video id="video" playsinline muted aria-label="Vista de la cámara (solo local, no se transmite)"></video>
+            <canvas id="overlay" aria-hidden="true"></canvas>
+            <div class="stage-empty" id="stage-empty">
+              <i class="bi bi-camera-video-off" aria-hidden="true"></i>
+              <p><strong>Cámara apagada.</strong> El video se procesa solo en este navegador: no se graba ni se envía a la nube.</p>
+            </div>
+            <div class="fps" id="fps" aria-hidden="true"></div>
+            <div class="calib" id="calib" hidden role="dialog" aria-modal="false" aria-labelledby="calib-title">
+              <p class="calib-step" id="calib-step">Paso 1 de 2</p>
+              <h2 id="calib-title">Calibración</h2>
+              <p id="calib-text">—</p>
+              <div class="calib-bar" aria-hidden="true"><span id="calib-progress"></span></div>
+              <button type="button" class="btn-ghost" id="calib-cancel">Cancelar</button>
+            </div>
           </div>
-        </div>
-        <dl class="viz-read" aria-live="polite">
-          <div data-side="left"><dt><i class="bi bi-hand-index-thumb" aria-hidden="true"></i> Mano izquierda · desplazamiento</dt><dd id="ro-left-g">—</dd><dd class="sub mono" id="ro-left-m">sin detectar</dd></div>
-          <div data-side="right"><dt><i class="bi bi-hand-index" aria-hidden="true"></i> Mano derecha · mecanismos</dt><dd id="ro-right-g">—</dd><dd class="sub mono" id="ro-right-m">sin detectar</dd></div>
-        </dl>
-      </section>
+        </section>
 
-      <!-- Centro: mandos (como el panel central de CONTROL) -->
-      <div class="center-cell">
-        <div class="tool-row tool-row--3">
-          <button type="button" class="btn-aux btn-tool" id="btn-camera"><i class="bi bi-camera-video" aria-hidden="true"></i><span>Iniciar cámara</span></button>
-          <button type="button" class="btn-aux btn-tool" id="btn-calibrate" disabled><i class="bi bi-bullseye" aria-hidden="true"></i><span>Calibrar</span></button>
-          <button type="button" class="btn-aux btn-tool" id="btn-mirror" aria-pressed="true" title="Vista espejo (no cambia la lateralidad)"><i class="bi bi-symmetry-vertical" aria-hidden="true"></i><span>Espejo</span></button>
+        <div class="toolbar-row" role="toolbar" aria-label="Controles">
+          <div class="tb-group">
+            <button type="button" class="btn-aux btn-tool" id="btn-camera"><i class="bi bi-camera-video" aria-hidden="true"></i><span>Iniciar cámara</span></button>
+            <button type="button" class="btn-aux btn-tool" id="btn-calibrate" disabled><i class="bi bi-bullseye" aria-hidden="true"></i><span>Calibrar</span></button>
+            <button type="button" class="btn-aux btn-tool" id="btn-mirror" aria-pressed="true" title="Vista espejo (no cambia la lateralidad)"><i class="bi bi-symmetry-vertical" aria-hidden="true"></i><span>Espejo</span></button>
+          </div>
+          <div class="source-bar mode-bar" role="group" aria-label="Modo de envío">
+            <button type="button" class="source-btn" id="btn-local" aria-pressed="true"><i class="bi bi-pc-display" aria-hidden="true"></i><span>Modo local</span></button>
+            <button type="button" class="source-btn btn-arm" id="btn-arm" aria-pressed="false"><i class="bi bi-send" aria-hidden="true"></i><span>Envío real</span></button>
+          </div>
+          <button type="button" class="btn-stop" id="btn-stop" aria-keyshortcuts="Space Escape" aria-describedby="stop-help">
+            <i class="bi bi-stop-circle-fill" aria-hidden="true"></i><span>Detener</span>
+          </button>
+          <span id="stop-help" class="visually-hidden">Atajo: barra espaciadora o Escape. Envía DETENER y deshabilita el envío.</span>
         </div>
-        <div class="source-bar mode-bar" role="group" aria-label="Modo de envío">
-          <button type="button" class="source-btn" id="btn-local" aria-pressed="true"><i class="bi bi-pc-display" aria-hidden="true"></i><span>Modo local</span></button>
-          <button type="button" class="source-btn btn-arm" id="btn-arm" aria-pressed="false"><i class="bi bi-send" aria-hidden="true"></i><span>Envío real</span></button>
-        </div>
-        <div class="unit-switch">
-          <label for="unit-select"><i class="bi bi-truck-front" aria-hidden="true"></i><span>Carrito</span></label>
-          <select id="unit-select" aria-describedby="unit-note"></select>
-        </div>
-        <p class="unit-note" id="unit-note">Inicia sesión para elegir la unidad.</p>
-        <div class="unit-strip" aria-live="polite">
-          <span class="mini-chip" id="chip-camera" data-s="none"><i class="bi bi-camera-video" aria-hidden="true"></i><span class="chip-k">Cámara</span> <span class="chip-v">Apagada</span></span>
-          <span class="mini-chip" id="chip-model" data-s="none"><i class="bi bi-cpu" aria-hidden="true"></i><span class="chip-k">Modelo</span> <span class="chip-v">Sin cargar</span></span>
-          <span class="mini-chip" id="chip-unit" data-s="none" title="Unidad que recibe los comandos (la misma que en CONTROL)"><i class="bi bi-truck-front" aria-hidden="true"></i><span class="chip-k">Unidad</span> <span class="chip-v">—</span></span>
-          <span class="mini-chip" id="chip-esp" data-s="none" title="Presencia real del microcontrolador de la unidad"><i class="bi bi-motherboard" aria-hidden="true"></i><span class="chip-k">ESP</span> <span class="chip-v">—</span></span>
-        </div>
-        <button type="button" class="btn-stop" id="btn-stop" aria-keyshortcuts="Space Escape" aria-describedby="stop-help">
-          <i class="bi bi-stop-circle-fill" aria-hidden="true"></i><span>Detener</span>
-        </button>
-        <span id="stop-help" class="visually-hidden">Atajo: barra espaciadora o Escape. Envía DETENER y deshabilita el envío.</span>
-        <dl class="cmd-read" aria-live="polite">
+
+        <dl class="readouts" aria-live="polite">
+          <div data-side="left"><dt><i class="bi bi-hand-index-thumb" aria-hidden="true"></i> Mano izquierda <small>desplazamiento</small></dt><dd id="ro-left-g">—</dd><dd class="sub mono" id="ro-left-m">sin detectar</dd></div>
+          <div data-side="right"><dt><i class="bi bi-hand-index" aria-hidden="true"></i> Mano derecha <small>mecanismos</small></dt><dd id="ro-right-g">—</dd><dd class="sub mono" id="ro-right-m">sin detectar</dd></div>
           <div><dt><i class="bi bi-signpost-split" aria-hidden="true"></i> Comando solicitado</dt><dd class="mono" id="ro-cmd">—</dd><dd class="sub" id="ro-cmd-sub">Gesto → comando del catálogo</dd></div>
+          <div class="ro-net"><dt><i class="bi bi-arrow-left-right" aria-hidden="true"></i> Aceptación HTTP</dt><dd class="mono" id="ro-http">—</dd><dd class="sub" id="ro-http-sub">POST /vehiculos/{id}/movimientos</dd></div>
+          <div class="ro-net"><dt><i class="bi bi-broadcast" aria-hidden="true"></i> Último evento WSS</dt><dd class="mono" id="ro-ws">—</dd><dd class="sub" id="ro-ws-sub">Un evento confirma que la API publicó la orden, no que el vehículo se movió.</dd></div>
         </dl>
-        <p class="hint">Sostén el gesto 0.25 s (0.6 s para Encender, Luces y Bocina). Mano abierta recta = neutral. <strong>Ambos puños = DETENER</strong>.</p>
-      </div>
-
-      <!-- Derecha: envío y pestañas (consola, gestos) -->
-      <section class="panel side" aria-label="Envío, gestos y consola">
-        <dl class="send-read" aria-live="polite">
-          <div><dt><i class="bi bi-arrow-left-right" aria-hidden="true"></i> Aceptación HTTP</dt><dd class="mono" id="ro-http">—</dd><dd class="sub" id="ro-http-sub">POST /vehiculos/{id}/movimientos</dd></div>
-          <div><dt><i class="bi bi-broadcast" aria-hidden="true"></i> Último evento WSS</dt><dd class="mono" id="ro-ws">—</dd><dd class="sub" id="ro-ws-sub">Un evento confirma que la API publicó la orden, no que el vehículo se movió.</dd></div>
-        </dl>
-        <div class="tabs" role="tablist" aria-label="Información">
-          <button type="button" role="tab" id="tab-log" aria-controls="pane-log" aria-selected="true">Consola</button>
-          <button type="button" role="tab" id="tab-legend" aria-controls="pane-legend" aria-selected="false">Gestos</button>
-        </div>
-        <div class="tab-pane" id="pane-log" role="tabpanel" aria-labelledby="tab-log">
-          <ol class="log" id="log" aria-live="polite" aria-relevant="additions"></ol>
-          <button type="button" class="link-btn log-clear" id="btn-log-clear">Limpiar</button>
-        </div>
-        <div class="tab-pane" id="pane-legend" role="tabpanel" aria-labelledby="tab-legend" hidden>
-          <div class="table-wrap">
-            <table class="legend" id="legend">
-              <caption class="visually-hidden">Correspondencia de gestos y comandos reales del catálogo</caption>
-              <thead><tr><th scope="col">Mano</th><th scope="col">Gesto</th><th scope="col">Comando</th></tr></thead>
-              <tbody></tbody>
-            </table>
-          </div>
-        </div>
       </section>
+
+      <!-- Columna lateral: unidad, gestos y consola -->
+      <aside class="side-col">
+        <section class="panel unit-panel" aria-labelledby="unit-title">
+          <h2 class="panel-title" id="unit-title"><i class="bi bi-truck-front" aria-hidden="true"></i> Unidad</h2>
+          <div class="unit-switch">
+            <label for="unit-select"><i class="bi bi-truck-front" aria-hidden="true"></i><span>Carrito</span></label>
+            <select id="unit-select" aria-describedby="unit-note"></select>
+          </div>
+          <p class="unit-note" id="unit-note">Inicia sesión para elegir la unidad.</p>
+          <div class="unit-strip" aria-live="polite">
+            <span class="mini-chip" id="chip-camera" data-s="none"><i class="bi bi-camera-video" aria-hidden="true"></i><span class="chip-k">Cámara</span> <span class="chip-v">Apagada</span></span>
+            <span class="mini-chip" id="chip-model" data-s="none"><i class="bi bi-cpu" aria-hidden="true"></i><span class="chip-k">Modelo</span> <span class="chip-v">Sin cargar</span></span>
+            <span class="mini-chip" id="chip-unit" data-s="none" title="Unidad que recibe los comandos (la misma que en CONTROL)"><i class="bi bi-truck-front" aria-hidden="true"></i><span class="chip-k">Unidad</span> <span class="chip-v">—</span></span>
+            <span class="mini-chip" id="chip-esp" data-s="none" title="Presencia real del microcontrolador de la unidad"><i class="bi bi-motherboard" aria-hidden="true"></i><span class="chip-k">ESP</span> <span class="chip-v">—</span></span>
+          </div>
+        </section>
+        <section class="panel side" aria-label="Gestos y consola">
+          <div class="tabs" role="tablist" aria-label="Información">
+            <button type="button" role="tab" id="tab-log" aria-controls="pane-log" aria-selected="true">Consola</button>
+            <button type="button" role="tab" id="tab-legend" aria-controls="pane-legend" aria-selected="false">Gestos</button>
+          </div>
+          <div class="tab-pane" id="pane-log" role="tabpanel" aria-labelledby="tab-log">
+            <ol class="log" id="log" aria-live="polite" aria-relevant="additions"></ol>
+            <button type="button" class="link-btn log-clear" id="btn-log-clear">Limpiar</button>
+          </div>
+          <div class="tab-pane" id="pane-legend" role="tabpanel" aria-labelledby="tab-legend" hidden>
+            <div class="table-wrap">
+              <table class="legend" id="legend">
+                <caption class="visually-hidden">Correspondencia de gestos y comandos reales del catálogo</caption>
+                <thead><tr><th scope="col">Mano</th><th scope="col">Gesto</th><th scope="col">Comando</th></tr></thead>
+                <tbody></tbody>
+              </table>
+            </div>
+            <p class="note">Sostén el gesto 0.25 s (0.6 s para Encender, Luces y Bocina). Mano abierta recta = neutral. <strong>Ambos puños = DETENER</strong>.</p>
+          </div>
+        </section>
+      </aside>
     </div>
 
     <!-- Inicio de sesión (solo fuera del sitio propio; en el sitio se usa el de CONTROL) -->

@@ -144,7 +144,7 @@ npx serve -l 5500 .          # o la extensión Live Server de VS Code
 ```
 El backend ya autoriza `http://localhost:5500` y `http://127.0.0.1:5500` en CORS.
 
-**Aspecto:** la página usa el mismo diseño que CONTROL (encabezado con WSS/API/RDS, panel central con DETENER, modo claro/oscuro y todo en una pantalla sin desplazamiento). `assets/css/ecosistema.css` y `ecosistema-admin.css` son copias de los estilos de CONTROL; `assets/css/styles.css` solo acomoda los paneles de esta práctica.
+**Aspecto:** la página usa el mismo diseño que CONTROL (encabezado con WSS/API/RDS, mismos botones y DETENER, modo claro/oscuro y todo en una pantalla sin desplazamiento). `assets/css/ecosistema.css` y `ecosistema-admin.css` son copias de los estilos de CONTROL; `assets/css/styles.css` solo acomoda los paneles de esta práctica.
 
 ## Inicio de sesión
 
