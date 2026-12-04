@@ -144,6 +144,11 @@ npx serve -l 5500 .          # o la extensión Live Server de VS Code
 ```
 El backend ya autoriza `http://localhost:5500` y `http://127.0.0.1:5500` en CORS.
 
+## Inicio de sesión
+
+- **En el sitio propio** (`https://appt1.deguel.site/cv/` y `/sensores/`) el inicio de sesión es el de CONTROL y vale para todas las páginas: sin sesión se abre el inicio de sesión de CONTROL y, al entrar, se regresa a esta página. Se respetan los roles: Administrador ve todo el inventario, Usuario solo sus vehículos e Invitado solo la unidad que reservó (con sus comandos permitidos). La unidad elegida es la misma que en CONTROL, y «Salir» cierra la sesión en todo el sitio.
+- **En GitHub Pages** (otro dominio) la página conserva su propio formulario de inicio de sesión.
+
 ## Pruebas
 
 ```bash

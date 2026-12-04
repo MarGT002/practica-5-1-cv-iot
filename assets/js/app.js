@@ -7,6 +7,7 @@ import { ApiClient } from './api-client.js';
 import { RestCommandAdapter } from './command-adapter.js';
 import { WsClient } from './ws-client.js';
 import * as ui from './ui.js';
+import { integrated, goLogin, pickUnit, savePreferredUnit, onSharedLogout } from './site-session.js';
 
 /**
  * Orquestación: conecta cámara → detector → motor de gestos → controlador → adaptador REST, y WSS → interfaz.
@@ -27,6 +28,7 @@ let unit = null;               // { id, codigo, dispositivo }
 let catalogNames = null;
 let apiOk = null;
 let espOnline = false;
+let guestAllowed = null;        // invitado: comandos permitidos por su reserva
 const prevGesture = { left: null, right: null };
 const smooth = { left: null, right: null };   // landmarks suavizados por mano (reduce el temblor del detector)
 const pendingEvents = [];      // HTTP aceptados que esperan su evento WSS
@@ -53,8 +55,11 @@ const ws = new WsClient({
 api.onExpired = () => {
   controller.fault('La sesión expiró (401)', { tryStop: false });
   ws.disconnect();
+  if (integrated) { goLogin(); return; }
   showLogin('Tu sesión expiró. Inicia sesión de nuevo.');
 };
+// Sitio propio: si se cierra la sesión en CONTROL (u otra pestaña), esta página también la cierra
+onSharedLogout(() => { controller.fault('Sesión cerrada en otra pestaña', { tryStop: false }); ws.disconnect(); goLogin(); });
 
 // ---------------------------------------------------------------- arranque
 ui.renderLegend(CONFIG.GESTURE_MAP, null);
@@ -70,7 +75,11 @@ bindUi();
 checkHealth();
 setInterval(checkHealth, CONFIG.HEALTH_INTERVAL_MS);
 setInterval(() => { controller.tick(); expireEvents(); }, 100);
-if (api.loggedIn) afterLogin(); else showLogin();
+if (integrated) {
+  // Sesión compartida con CONTROL: sin sesión -> inicio de sesión de CONTROL (y regresa aquí)
+  if (!api.loggedIn) goLogin();
+  else api.me().then(afterLogin, (e) => { if (e.status !== 401) ui.log('error', `No se pudo validar la sesión: ${e.message}`); });
+} else if (api.loggedIn) afterLogin(); else showLogin();
 updateArmButton();
 
 // Prueba local de la interfaz completa sin cámara (solo localhost y con ?selftest): inyecta manos sintéticas.
@@ -434,6 +443,7 @@ function showLogin(msg) {
   $('login-form').hidden = false;
   $('session-box').hidden = true;
   unit = null;
+  ui.chip('chip-unit', 'off', '—');
   if (msg) { $('login-error').textContent = msg; $('login-error').hidden = false; }
   ui.chip('chip-ws', 'off', 'Desconectado');
   ui.chip('chip-esp', 'off', '—');
@@ -465,15 +475,32 @@ async function afterLogin() {
   $('session-box').hidden = false;
   ui.setText('who-name', api.user?.nombre || '—');
   ui.setText('who-role', api.user?.tipo || '—');
-  if (api.user?.tipo === 'INVITADO') { showLogin('Usa una cuenta de Administrador o Usuario.'); return; }
   try {
-    const list = await api.unidades();
+    let list;
+    guestAllowed = null;
+    if (api.user?.tipo === 'INVITADO') {
+      // Invitado: solo la unidad de exhibición de su reserva y sus comandos permitidos (los impone el backend)
+      if (!integrated) { showLogin('Usa una cuenta de Administrador o Usuario.'); return; }
+      let r = null;
+      try { r = await api.reserva(); } catch (e) { if (e.status !== 404) throw e; }
+      if (!r?.id) {
+        ui.setText('unit-note', 'No tienes una unidad reservada. Resérvala en el catálogo de CONTROL.');
+        $('unit-note').dataset.s = 'bad';
+        ui.log('warn', 'Invitado sin reserva vigente: reserva una unidad de exhibición en CONTROL (Catálogo).');
+        return;
+      }
+      guestAllowed = r.permitidos ? new Set(r.permitidos) : null;
+      list = [{ id: r.id, codigo: 'Exhibición', nombre: 'Unidad reservada', modelo: '', estado: 'EXHIBICION', activo: true, dispositivo: false }];
+    } else {
+      list = await api.unidades();        // Admin: inventario · Usuario: solo sus vehículos (lo filtra el backend)
+    }
     const sel = $('unit-select');
     sel.replaceChildren(...list.map((u) => ui.el('option', { value: u.id },
       `${u.dispositivo ? '● ' : ''}${u.codigo} · ${u.modelo || u.nombre}${u.estado ? ` · ${u.estado}` : ''}`)));
+    sel.disabled = list.length < 2;
     if (!list.length) { ui.setText('unit-note', 'Esta cuenta no tiene unidades.'); return; }
-    // Preferir una unidad SIN el ESP conectado (la práctica no mueve hardware)
-    const pick = list.find((u) => !u.dispositivo && u.estado !== 'VENDIDO') ?? list.find((u) => !u.dispositivo) ?? list[0];
+    // Misma unidad que CONTROL (y que el otro dispositivo con la misma cuenta)
+    const pick = pickUnit(list);
     sel.value = String(pick.id);
     await selectUnit(pick.id);
   } catch (err) {
@@ -491,8 +518,10 @@ async function selectUnit(id) {
   ws.disconnect();
   try {
     const [v, cat] = await Promise.all([api.vehiculo(id), api.comandos(id)]);
-    unit = { id: v.id, nombre: v.nombre };
-    adapter.configure(v.id, cat);
+    unit = { id: v.id, nombre: v.nombre, codigo: v.codigo };
+    savePreferredUnit(v.id);
+    adapter.configure(v.id, guestAllowed ? cat.filter((c) => guestAllowed.has(c.nombre)) : cat);
+    ui.chip('chip-unit', 'ok', v.codigo || `#${v.id}`, v.nombre);
     catalogNames = new Set(adapter.names);
     controller.setCatalog(adapter.names);
     ui.renderLegend(CONFIG.GESTURE_MAP, catalogNames);
@@ -513,8 +542,9 @@ async function selectUnit(id) {
 async function logout() {
   controller.desarmar('Sesión cerrada');
   ws.disconnect();
-  await api.logout();
+  await api.logout();                       // en el sitio propio también cierra la sesión de CONTROL
   ui.log('info', 'Sesión cerrada');
+  if (integrated) { goLogin(); return; }
   showLogin();
 }
 
