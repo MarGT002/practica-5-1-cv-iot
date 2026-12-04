@@ -144,6 +144,8 @@ npx serve -l 5500 .          # o la extensión Live Server de VS Code
 ```
 El backend ya autoriza `http://localhost:5500` y `http://127.0.0.1:5500` en CORS.
 
+**Aspecto:** la página usa el mismo diseño que CONTROL (encabezado con WSS/API/RDS, panel central con DETENER, modo claro/oscuro y todo en una pantalla sin desplazamiento). `assets/css/ecosistema.css` y `ecosistema-admin.css` son copias de los estilos de CONTROL; `assets/css/styles.css` solo acomoda los paneles de esta práctica.
+
 ## Inicio de sesión
 
 - **En el sitio propio** (`https://appt1.deguel.site/cv/` y `/sensores/`) el inicio de sesión es el de CONTROL y vale para todas las páginas: sin sesión se abre el inicio de sesión de CONTROL y, al entrar, se regresa a esta página. Se respetan los roles: Administrador ve todo el inventario, Usuario solo sus vehículos e Invitado solo la unidad que reservó (con sus comandos permitidos). La unidad elegida es la misma que en CONTROL, y «Salir» cierra la sesión en todo el sitio.

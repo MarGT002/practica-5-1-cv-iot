@@ -7,6 +7,7 @@ import { ApiClient } from './api-client.js';
 import { RestCommandAdapter } from './command-adapter.js';
 import { WsClient } from './ws-client.js';
 import * as ui from './ui.js';
+import { initTheme } from './theme.js';
 import { integrated, goLogin, pickUnit, savePreferredUnit, onSharedLogout } from './site-session.js';
 
 /**
@@ -71,6 +72,9 @@ if (!Camera.supported()) {
 }
 if (calib.at) ui.log('info', `Calibración guardada: ${calibText(calib)}`);
 else ui.log('warn', 'Sin calibrar: pulsa «Calibrar» para que avanzar/retroceder sean precisos (es obligatorio para habilitar el envío).');
+initTheme();
+ui.initTabs();
+ui.initUserMenu();
 bindUi();
 checkHealth();
 setInterval(checkHealth, CONFIG.HEALTH_INTERVAL_MS);
@@ -473,8 +477,7 @@ async function login(e) {
 async function afterLogin() {
   $('login-form').hidden = true;
   $('session-box').hidden = false;
-  ui.setText('who-name', api.user?.nombre || '—');
-  ui.setText('who-role', api.user?.tipo || '—');
+  ui.setUser(api.user);
   try {
     let list;
     guestAllowed = null;
