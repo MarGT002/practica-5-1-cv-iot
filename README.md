@@ -126,7 +126,7 @@ La «heurística» que muestra la interfaz es una puntuación geométrica, **no*
 
 `DESARMADO` (cámara apagada) → `LOCAL` (predeterminado: interpreta y **simula**) → `ARMADO` (envío real, habilitado a mano) ⇄ `ENVIANDO` → `ERROR` (requiere rearme manual).
 
-- Para **habilitar el envío** se exige: cámara y modelo listos, sesión, unidad, catálogo, **WSS en línea**, **API verificada** y que el **ESP8266 de la unidad NO esté en línea** (`ALLOW_HARDWARE: false`).
+- Para **habilitar el envío** se exige: cámara y modelo listos, sesión, unidad, catálogo, **WSS en línea**, **API verificada** y, solo si `ALLOW_HARDWARE` es `false`, que el **ESP8266 de la unidad NO esté en línea**. Actualmente está en `true` para mover el carrito real.
 - Un solo movimiento activo; desplazamiento + mecanismo a la vez = **conflicto → DETENER**. Cambio de dirección = DETENER y luego la nueva orden.
 - Se envía por **transición estable**, nunca por fotograma; duplicados bloqueados; un envío en vuelo y lo pendiente se reemplaza por lo último.
 - **DETENER** (botón, Espacio o Escape) es prioritario: invalida lo pendiente, ignora respuestas tardías y desarma.
